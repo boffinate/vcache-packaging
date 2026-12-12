@@ -26,8 +26,8 @@ Those schemas are convenience, not truth. `matrix.py validate` is the authority:
 Container builds (never on the host):
 
 ```sh
-scripts/build-engine.sh vinyl-9.1.0 debian-13-amd64 work/
-scripts/build-vmod.sh cachetag vinyl-9.1.0 debian-13-amd64 compat work/
+scripts/build-engine.sh vinyl-9.1.1 debian-13-amd64 work/
+scripts/build-vmod.sh cachetag vinyl-9.1.1 debian-13-amd64 compat work/
 python3 tools/matrix.py merge --results-dir work/results --state-file work/state.json
 python3 tools/matrix.py render --state-file work/state.json --out work/index.html
 ```
@@ -36,7 +36,7 @@ The release workflow also installs each complete engine/target package cohort in
 
 The GNU-hosted `basicauth`, `dict`, `remoteip`, and `tbf` VMODs are temporarily disabled because their Git provider blocks automated access. Their manifests and pins are retained in [docs/disabled-vmods/](docs/disabled-vmods/README.md). The experimental upstream Varnish overlay proof is also suspended because it uses `basicauth`.
 
-The supported release engines are Vinyl Cache 9.1.0 and Varnish Cache 9.1.0. Vinyl Cache 9.0.2 and Varnish Cache 9.0.4 are retired from packaging and the compatibility matrix.
+The supported release engines are Vinyl Cache 9.1.1 and Varnish Cache 9.1.1. Vinyl Cache 9.0.2 and Varnish Cache 9.0.4 are retired from packaging and the compatibility matrix. See the [9.1.1 engine and VMOD update audit](docs/20261212-engine-vmod-update.md) for pin choices and validation.
 
 ## Adding a VMOD
 

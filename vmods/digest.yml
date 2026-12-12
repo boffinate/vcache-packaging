@@ -21,9 +21,9 @@ sources:
       commit: "f1bda0b1b6684acc2a9868824c117646ed5180f6"
       version: "1.1.1"
     vinyl-9.1:
-      ref: varnish-9.1.0-vcache-vmods
-      commit: "8c33b4a4ad9330acdb1fdb8577982ac5d028ecb8"
-      version: "1.0.3+git20260921"
+      ref: libvmod-digest-1.1.1
+      commit: "f1bda0b1b6684acc2a9868824c117646ed5180f6"
+      version: "1.1.1"
 package:
   summary: Message digest and Base64 VMOD for Varnish Cache and Vinyl Cache
   description:

@@ -24,6 +24,10 @@ sources:
       ref: 0.29.0
       commit: "c92849cbf25c69755250b05775b0cb42a90504de"
       version: "0.29.0"
+    vinyl-9.1:
+      ref: 0.29.0
+      commit: "c92849cbf25c69755250b05775b0cb42a90504de"
+      version: "0.29.0"
 package:
   summary: Collection of nine core VMODs maintained by the Varnish project
   description:

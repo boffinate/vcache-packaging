@@ -16,7 +16,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "a308e9ceac2a14be395cccc0d5441f99457c695e"
+    commit: "674dda24618b66fc20a35d4ba13ead06379170e5"
     version: "0~master"
 package:
   summary: libgcrypt cryptography VMOD for Varnish Cache and Vinyl Cache

@@ -15,7 +15,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "41117d266a030ff281dd6b5cff21eab120784248"
+    commit: "a60017d2c41981d80c09e4b11a67d249ffa54465"
     version: "0~master"
 package:
   summary: Delivery processor piping response bodies through external commands for Varnish Cache and Vinyl Cache

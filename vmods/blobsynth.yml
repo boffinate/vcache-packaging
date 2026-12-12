@@ -14,7 +14,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "c45561b37f08c780fce9d7ae7be834a70e4fb857"
+    commit: "2e3a06a2287c3cf5ee980be6300cd6baffa919ed"
     version: "0~master"
 package:
   summary: BLOB synthetic response body VMOD for Varnish Cache and Vinyl Cache

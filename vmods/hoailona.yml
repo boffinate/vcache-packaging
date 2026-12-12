@@ -13,7 +13,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "2bf8de8bd7d53d22ad7397fc9a13b05ebaec23ca"
+    commit: "0a0d27d36bebf8f9cde30f9bde787cfd91d1ed47"
     version: "0~master"
 package:
   summary: Akamai SecureHD Policy token VMOD for Varnish Cache and Vinyl Cache

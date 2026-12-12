@@ -17,7 +17,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "0b6cb770ab0fc134bcd7c02ea09bd6dddfe53736"
+    commit: "f70a9d7d8f07339bdebbc2c023bb77d82eff53a5"
     version: "0~master"
 package:
   summary: Asymmetric cryptographic signature VMOD for Varnish Cache and Vinyl Cache

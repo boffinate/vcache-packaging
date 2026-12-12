@@ -10,7 +10,7 @@ upstream:
 sources:
   head: main
   default:
-    ref: v0.0.14
+    ref: v0.0.15
     commit: "d453cf2b00cb622bcf2672d393077d774e18995e"
     version: "0.0.15"
 build: cargo

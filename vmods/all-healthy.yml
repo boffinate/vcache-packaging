@@ -16,7 +16,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "084aa2a96a27a41a8d9ade98478b6860ec0a71f4"
+    commit: "2b946777bdc95c055f6331d8abc4cc4e0aa2e942"
     version: "0~master"
 package:
   summary: All-backends-healthy director VMOD for Varnish Cache and Vinyl Cache

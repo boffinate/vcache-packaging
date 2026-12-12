@@ -2,9 +2,7 @@
 # libvmod-file (schema vmod/1, DESIGN.md).
 #
 # Existing tags target older engine APIs, so release and trunk builds pin
-# master. Master builds against Vinyl natively since upstream switched to
-# vinylapi.pc and VINYL_* macros, and source_api_family records that so the
-# Varnish columns are translated; the pinned commit is that Vinylized master.
+# master. VCACHE_* macros select either engine natively.
 # The 0 in 0~master keeps the Debian version digit-first.
 schema: vmod/1
 id: file
@@ -16,7 +14,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "a0a1165d95a4a1d32589384411571aa9112c70d5"
+    commit: "99db51c29931a8eb5cd62b395f7de76a653030e0"
     version: "0~master"
 package:
   summary: File reader VMOD with periodic refresh for Varnish Cache and Vinyl Cache

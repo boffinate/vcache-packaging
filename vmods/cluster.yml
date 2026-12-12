@@ -13,7 +13,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "316d6ee2f9a34c3529a93b4b384a04f733ae10ac"
+    commit: "d2f89e047c773835296f7b1a93347543c4783a1c"
     version: "0~master"
 package:
   summary: Cache clustering and sharding director VMOD for Varnish Cache and Vinyl Cache

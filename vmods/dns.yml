@@ -10,7 +10,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "85db591fb9b991faca4f50a6aae17fdff21f56ac"
+    commit: "c86b7fd10b5e2438193d3edafc5a348f1443dd7f"
     version: "0~master"
 package:
   summary: DNS lookup VMOD for Varnish Cache and Vinyl Cache

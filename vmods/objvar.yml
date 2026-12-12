@@ -17,7 +17,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "72e782b05463b59eca0352a9811c9913303231e1"
+    commit: "fbb4c624838d87fcae3a97b20b424f3e580775f8"
     version: "0~master"
 package:
   summary: VCL variables as objects with four scopes for Varnish Cache and Vinyl Cache

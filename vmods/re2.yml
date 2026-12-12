@@ -17,7 +17,7 @@ sources:
   head: master
   default:
     ref: master
-    commit: "c009a80895cc4a5fa88bd4c1433d8e6955521be7"
+    commit: "e704640eadc35c423bbe3eb49279af1946616c18"
     version: "0~master"
 package:
   summary: Google RE2 linear-time regular expressions for Varnish Cache and Vinyl Cache
