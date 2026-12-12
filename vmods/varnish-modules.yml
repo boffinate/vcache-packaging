@@ -4,30 +4,18 @@
 # One catalog entry for the whole collection (DESIGN.md decision 9): upstream
 # builds all nine modules or none, and Debian itself ships them as one
 # package, so this is one row and one package carrying nine .so.
-#
-# The source uses Varnish API spellings, recorded by source_api_family so
-# cross-family builds can normalize its disposable source tree.
+# The snapshot fixes Varnish-only commands in two tests from tag 0.29.0.
 schema: vmod/1
 id: varnish-modules
-source_api_family: varnish
 upstream:
   git: https://github.com/varnish/varnish-modules.git
   homepage: https://github.com/varnish/varnish-modules
 sources:
   head: main
   default:
-    ref: 0.28.0
-    commit: "7abe0e2a59a685b4ea8626ff1a3fe9c60a037368"
-    version: "0.28.0"
-  by_series:
-    varnish-9.1:
-      ref: 0.29.0
-      commit: "c92849cbf25c69755250b05775b0cb42a90504de"
-      version: "0.29.0"
-    vinyl-9.1:
-      ref: 0.29.0
-      commit: "c92849cbf25c69755250b05775b0cb42a90504de"
-      version: "0.29.0"
+    ref: main
+    commit: "d8be107b37a7d3b2049573a7bedfc2e0b1d6ce40"
+    version: "0.29.0+git20260927"
 package:
   summary: Collection of nine core VMODs maintained by the Varnish project
   description:

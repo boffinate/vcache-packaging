@@ -287,7 +287,7 @@
     "source_api_family": {
       "type": "string",
       "minLength": 1,
-      "description": "API family named by this source tree. Cross-family Cargo builds use private SDK name aliases; Autotools builds normalize explicit family spellings before bootstrap.",
+      "description": "API family named by this source tree. Cross-family Cargo builds use private SDK name aliases; Autotools builds normalize explicit family spellings before bootstrap. Omit for sources that use the selected SDK natively, including dual-provider VCACHE builds.",
       "enum": [
         "vinyl",
         "varnish"

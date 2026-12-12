@@ -6,7 +6,6 @@
 # The 0 in 0~master keeps the Debian version digit-first.
 schema: vmod/1
 id: file
-source_api_family: vinyl
 upstream:
   git: https://code.uplex.de/uplex-varnish/libvmod-file.git
   homepage: https://code.uplex.de/uplex-varnish/libvmod-file

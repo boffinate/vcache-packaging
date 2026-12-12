@@ -5,7 +5,6 @@
 # master. The 0 in 0~master keeps the Debian version digit-first.
 schema: vmod/1
 id: selector
-source_api_family: vinyl
 upstream:
   git: https://gitlab.com/uplex/varnish/libvmod-selector.git
   homepage: https://gitlab.com/uplex/varnish/libvmod-selector

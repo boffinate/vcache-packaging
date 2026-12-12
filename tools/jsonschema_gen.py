@@ -434,7 +434,8 @@ def build_vmod() -> dict:
             ),
             "source_api_family": _string(
                 "API family named by this source tree. Cross-family Cargo builds use private SDK name aliases; "
-                "Autotools builds normalize explicit family spellings before bootstrap.",
+                "Autotools builds normalize explicit family spellings before bootstrap. "
+                "Omit for sources that use the selected SDK natively, including dual-provider VCACHE builds.",
                 enum=list(matrix.SOURCE_API_FAMILIES),
             ),
         },

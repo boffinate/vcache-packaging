@@ -56,7 +56,7 @@ engines:
       tarball_url: https://vinyl-cache.org/downloads/vinyl-cache-9.1.1.tgz
       sha256: "697cf80e93d7bd107f43bb3e9ed2f17e0eb56e6eaa3f4ac4b4c51eefea008160"
     packages: "true"
-    package_revision: "2"
+    package_revision: "3"
     targets:
       - debian-13-amd64
       - debian-13-arm64
@@ -72,7 +72,7 @@ engines:
       tarball_url: https://github.com/varnish/varnish/releases/download/varnish-9.1.1/varnish-9.1.1.tar.gz
       sha256: "4e8fa30ba1533798a6e1eff5a9dc0ea2217e3c28b11e83f4db6b65cfbb6c463c"
     packages: "true"
-    package_revision: "2"
+    package_revision: "3"
     targets:
       - debian-13-amd64
       - debian-13-arm64

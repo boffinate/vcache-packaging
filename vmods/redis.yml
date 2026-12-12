@@ -1,31 +1,18 @@
 # yaml-language-server: $schema=../schemas/vmod.schema.json
 # libvmod-redis (schema vmod/1, DESIGN.md).
 #
-# The default source uses Varnish API spellings, recorded by source_api_family
-# so cross-family builds can normalize its disposable source tree. The 9.1
-# release is flavor-neutral; the series override avoids the 9.0 release's
-# exclusive 9.1 upper bound.
+# The 9.1 release supports both engine SDKs through VCACHE_* macros.
 schema: vmod/1
 id: redis
-source_api_family: varnish
 upstream:
   git: https://github.com/carlosabalde/libvmod-redis.git
   homepage: https://github.com/carlosabalde/libvmod-redis
 sources:
   head: main
   default:
-    ref: "9.0-23.4"
-    commit: "98b2dae17a078427bd97ac9836d6ce02aced976c"
-    version: "23.4"
-  by_series:
-    varnish-9.1:
-      ref: "9.1-24.0"
-      commit: "6d78352fb87d81604ace7099a042032601f9211e"
-      version: "24.0"
-    vinyl-9.1:
-      ref: "9.1-24.0"
-      commit: "6d78352fb87d81604ace7099a042032601f9211e"
-      version: "24.0"
+    ref: "9.1-24.0"
+    commit: "6d78352fb87d81604ace7099a042032601f9211e"
+    version: "24.0"
 package:
   summary: Redis client VMOD for Varnish Cache and Vinyl Cache
   description:

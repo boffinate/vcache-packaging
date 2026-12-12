@@ -38,7 +38,7 @@ The GNU-hosted `basicauth`, `dict`, `remoteip`, and `tbf` VMODs are temporarily 
 
 The supported release engines are Vinyl Cache 9.1.1 and Varnish Cache 9.1.1. Vinyl Cache 9.0.2 and Varnish Cache 9.0.4 are retired from packaging and the compatibility matrix. See the [9.1.1 engine and VMOD update audit](docs/20261212-engine-vmod-update.md) for pin choices and validation.
 
-Package revision 2 includes cachetag 1.0.4 and fixes the Vinyl varnish-modules bootstrap failure. See the [revision 2 notes](docs/20261212-cachetag-1.0.4-revision-2.md) for the failure diagnosis and publication requirements.
+Package revision 3 includes cachetag 1.0.4 and selects native SDK builds for 19 dual-provider VMODs. See the [native build notes](docs/20261212-native-vmod-builds.md) for the selections and validation, and the [revision 2 notes](docs/20261212-cachetag-1.0.4-revision-2.md) for the retained bootstrap fallback fix.
 
 ## Adding a VMOD
 
