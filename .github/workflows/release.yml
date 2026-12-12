@@ -210,6 +210,9 @@ jobs:
           name: cohort-${{ matrix.engine }}-${{ matrix.target }}
           path: work/logs/
           if-no-files-found: ignore
+      - if: steps.smoke.outcome == 'failure'
+        name: report package cohort failure
+        run: exit 1
 
   release:
     needs: [expand, engine, vmod, cohort]

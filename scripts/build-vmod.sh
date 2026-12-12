@@ -120,13 +120,7 @@ export ACLOCAL_PATH="$PREFIX/share/aclocal"
 # a .pc file: unexpanded upstream placeholders here become paths such as
 # '/aclocal' during autoreconf.
 ENGINE_API_DATAROOTDIR="$PREFIX/share"
-VARNISHAPI_DATAROOTDIR="$ENGINE_API_DATAROOTDIR"
-VINYLAPI_DATAROOTDIR="$ENGINE_API_DATAROOTDIR"
-export VARNISHAPI_DATAROOTDIR VINYLAPI_DATAROOTDIR
-export LIBVARNISHAPI_DATAROOTDIR="$VARNISHAPI_DATAROOTDIR" LIBVINYLAPI_DATAROOTDIR="$VINYLAPI_DATAROOTDIR"
-# The autoreconf fallback also consumes neutral VCACHE macros. Upstream
-# bootstrap can fail before exporting their dataroot, leaving /aclocal.
-export VCACHEAPI_DATAROOTDIR="$ENGINE_API_DATAROOTDIR"
+set_engine_macro_paths "$ENGINE_API_DATAROOTDIR"
 DAEMON="$PREFIX/sbin/$ENGINE_DAEMON"
 [ -x "$DAEMON" ] || { echo "no $ENGINE_DAEMON in $PREFIX/sbin" >&2; exit 1; }
 EOF
@@ -329,6 +323,9 @@ esac
 step engine-install
 ENGINE_PKGDIR="$ENGINE_ART/engine-$ENGINE_ID-$TARGET-pkgs"
 install_engine_packages "$ENGINE_PKGDIR"
+ENGINE_API_DATAROOTDIR=$(pkg-config --variable=datarootdir "$ENGINE_API")
+[ -n "$ENGINE_API_DATAROOTDIR" ] || { echo "$ENGINE_API reports an empty datarootdir" >&2; exit 1; }
+set_engine_macro_paths "$ENGINE_API_DATAROOTDIR"
 EOF
 write_engine_source_step "$INNER"
 cat >> "$INNER" <<'EOF'

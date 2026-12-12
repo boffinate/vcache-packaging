@@ -537,8 +537,14 @@ prepare_cargo_api_aliases() {
   fi
 }
 
-# Install one engine package pair and any additional packages supplied by the
-# caller, checking every package's native architecture first.
+set_engine_macro_paths() {
+  # Bootstrap scripts can fail while probing the other SDK, before exporting
+  # the dataroot that their Makefile needs for an autoreconf fallback.
+  export VCACHEAPI_DATAROOTDIR="$1"
+  export VARNISHAPI_DATAROOTDIR="$1" VINYLAPI_DATAROOTDIR="$1"
+  export LIBVARNISHAPI_DATAROOTDIR="$1" LIBVINYLAPI_DATAROOTDIR="$1"
+}
+
 install_engine_packages() {
   local package_dir=$1
   shift
