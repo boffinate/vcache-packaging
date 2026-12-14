@@ -110,7 +110,9 @@ runtime_overlay() {
     dpkg-query -W > "$EVIDENCE/runtime-packages.txt"
     ;;
   rpm)
-    dnf_install_retry "$OUT"/exact/*.rpm python3
+    runtime_selection=()
+    if [ -n "${OVERLAY_UPSTREAM_VERSION:-}" ]; then runtime_selection+=("varnish-$UPSTREAM_VERSION"); fi
+    dnf_install_retry "$OUT"/exact/*.rpm python3 "${runtime_selection[@]}"
     ! rpm -q varnish-devel
     rpm -q --requires varnish-overlay-vmod-cachetag
     test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' varnish)" = "$UPSTREAM_VERSION"

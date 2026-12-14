@@ -38,8 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/probe-upstream-varnish-overlay.sh "${{ needs.select.outputs.engine }}" "${{ matrix.target }}" work
-      - if: startsWith(matrix.target, 'debian-')
-        run: scripts/probe-upstream-varnish-revisions.sh "${{ needs.select.outputs.engine }}" "${{ matrix.target }}" work/revisions
+      - run: scripts/probe-upstream-varnish-revisions.sh "${{ needs.select.outputs.engine }}" "${{ matrix.target }}" work/revisions
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -53,7 +52,7 @@ jobs:
       - if: always()
         run: |
           echo "## Experimental upstream overlay: ${{ matrix.target }}" >> "$GITHUB_STEP_SUMMARY"
-          find work -name cohort.txt -o -name summary.txt -o -name solver-summary.txt | sort | while read -r file; do
+          find work -name cohort.txt -o -name summary.txt -o -name solver-summary.txt -o -name revision-summary.txt -o -name revision-abi.txt | sort | while read -r file; do
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             cat "$file" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
