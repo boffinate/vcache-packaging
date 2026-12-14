@@ -27,6 +27,7 @@ sources:
       commit: "16c1c486f0624973119f38508f3ea5dc581a669d"
       version: "2.0.4+git20260922"
 package:
+  varnish_package: vmod-querystring
   summary: Query-string filtering VMOD for Varnish Cache and Vinyl Cache
   description:
     - vmod-querystring gives fine-grained control over a URL query-string

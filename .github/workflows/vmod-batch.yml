@@ -47,7 +47,8 @@ jobs:
         # infra_failed instead of disappearing from the matrix.
         continue-on-error: true
         with:
-          name: engines-${{ inputs.target }}
+          pattern: engines-${{ inputs.target }}*
+          merge-multiple: true
           path: batch-input/engine
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         # Exact Minimatch alternatives download only this batch's deduplicated
@@ -70,6 +71,7 @@ jobs:
             --items "$VMOD_BATCH_ITEMS" >> "$GITHUB_OUTPUT"
         env:
           VMOD_BATCH_ITEMS: ${{ inputs.items }}
+          GH_TOKEN: ${{ github.token }}
       - id: cache-restore
         name: restore VMOD batch cache
         continue-on-error: true
@@ -94,6 +96,7 @@ jobs:
           --runner "${{ inputs.runner }}"
         env:
           VMOD_BATCH_ITEMS: ${{ inputs.items }}
+          GH_TOKEN: ${{ github.token }}
       - id: cacheable
         name: check VMOD cache snapshot
         if: always()
@@ -107,6 +110,7 @@ jobs:
             --items "$VMOD_BATCH_ITEMS" >> "$GITHUB_OUTPUT"
         env:
           VMOD_BATCH_ITEMS: ${{ inputs.items }}
+          GH_TOKEN: ${{ github.token }}
       - if: ${{ always() && steps.cacheable.outputs.cacheable == 'true' && steps.cache-key.outputs.key != '' && steps.cache-restore.outputs.cache-hit != 'true' }}
         name: save VMOD batch cache
         continue-on-error: true

@@ -16,6 +16,7 @@ sources:
 build: cargo
 source_api_family: varnish
 package:
+  varnish_package: vmod-reqwest
   summary: HTTP client VMOD for Varnish Cache
   description:
     - vmod-reqwest makes outbound HTTP requests from VCL through the

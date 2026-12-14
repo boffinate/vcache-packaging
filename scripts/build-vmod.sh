@@ -54,6 +54,10 @@ PREFIX="/opt/$ENGINE_ID"
 ENGINE_ART="/work/engine/artifacts"
 [ -d "$WORKDIR/engine/artifacts" ] || ENGINE_ART="/work/artifacts"
 ENGINE_ART_HOST=${ENGINE_ART/#\/work/$WORKDIR}
+if [ "$ENGINE_PACKAGE_PROVIDER" = upstream ] && [ -f "$ENGINE_ART_HOST/engine-$ENGINE_ID-$TARGET/upstream.json" ]; then
+  ENGINE_ART="$ENGINE_ART/engine-$ENGINE_ID-$TARGET"
+  ENGINE_ART_HOST="$ENGINE_ART_HOST/engine-$ENGINE_ID-$TARGET"
+fi
 
 VMOD_SOURCE_ARTIFACT=""
 if [ -f "$WORKDIR/vmod-source/source.tar.gz" ]; then
@@ -69,6 +73,17 @@ fi
   printf "ENGINE_ID='%s'\nVMOD_ID='%s'\nENGINE_ART='%s'\n" "$ENGINE_ID" "$VMOD_ID" "$ENGINE_ART"
   printf "VMOD_SOURCE_ARTIFACT='%s'\n" "$VMOD_SOURCE_ARTIFACT"
 } >> "$ENVFILE"
+if [ "$MODE:$ENGINE_PACKAGE_PROVIDER" = package:upstream ]; then
+  python3 "$REPO_ROOT/tools/upstream_varnish.py" env --engine "$ENGINE_ID" --target "$TARGET" --metadata "$ENGINE_ART_HOST/upstream.json" >> "$ENVFILE" \
+    || infra_cell "$WORKDIR" "$VMOD_ID" "$ENGINE_ID" "$TARGET" package "$VMOD_REF" "official SDK metadata unavailable"
+  if python3 "$REPO_ROOT/tools/upstream_reuse.py" --engine "$ENGINE_ID" --target "$TARGET" --vmod "$VMOD_ID" --metadata "$ENGINE_ART_HOST/upstream.json" --out "$WORKDIR/packages/$VMOD_PACKAGE_NAME-$ENGINE_ID-$TARGET"; then
+    emit_result "$WORKDIR" "$VMOD_ID" "$ENGINE_ID" "$TARGET" package "$VMOD_REF" "$VMOD_EXPECTED_COMMIT" pass "reused verified immutable VMOD; cohort runtime validation required"
+    exit 0
+  else
+    REUSE_STATUS=$?
+    [ "$REUSE_STATUS" -eq 1 ] || infra_cell "$WORKDIR" "$VMOD_ID" "$ENGINE_ID" "$TARGET" package "$VMOD_REF" "immutable VMOD reuse rejected"
+  fi
+fi
 
 # ---------------------------------------------------------------- compat ----
 if [ "$MODE" = compat ]; then
@@ -284,7 +299,7 @@ EOF
 fi
 
 # --------------------------------------------------------------- package ----
-[ -d "$ENGINE_ART_HOST/engine-$ENGINE_ID-$TARGET-pkgs" ] \
+[ "$ENGINE_PACKAGE_PROVIDER" = upstream ] || [ -d "$ENGINE_ART_HOST/engine-$ENGINE_ID-$TARGET-pkgs" ] \
   || infra_cell "$WORKDIR" "$VMOD_ID" "$ENGINE_ID" "$TARGET" package "$VMOD_REF" \
        "engine package set missing: $ENGINE_ART_HOST/engine-$ENGINE_ID-$TARGET-pkgs"
 
@@ -292,9 +307,11 @@ fi
 # container. A generation failure is our tooling breaking, hence infra.
 RECIPE_DIR="$WORKDIR/tmp/$TAG-recipe"
 rm -rf "$RECIPE_DIR"; mkdir -p "$RECIPE_DIR"
+if [ "$ENGINE_PACKAGE_PROVIDER" != upstream ]; then
 python3 "$REPO_ROOT/tools/recipe.py" generate --vmod "$VMOD_ARG" --engine "$ENGINE_ARG" \
     --target "$TARGET" --out "$RECIPE_DIR" \
   || infra_cell "$WORKDIR" "$VMOD_ID" "$ENGINE_ID" "$TARGET" package "$VMOD_REF" "recipe.py generate failed"
+fi
 
 INNER="$WORKDIR/tmp/$TAG.sh"
 write_inner_prologue "$INNER" "$TAG"
@@ -322,7 +339,16 @@ esac
 
 step engine-install
 ENGINE_PKGDIR="$ENGINE_ART/engine-$ENGINE_ID-$TARGET-pkgs"
-install_engine_packages "$ENGINE_PKGDIR"
+if [ "$ENGINE_PACKAGE_PROVIDER" = upstream ]; then
+  . /repo/scripts/upstream-varnish.sh
+  repository
+  install_upstream_sdk
+  python3 /repo/tools/upstream_varnish.py capture --format "$PKGFMT" --engine "$ENGINE_ID" --target "$TARGET" --metadata "/work/tmp/$TAG-sdk.json"
+  cmp "$ENGINE_ART/upstream.json" "/work/tmp/$TAG-sdk.json"
+  python3 /repo/tools/recipe.py generate --vmod "$VMOD_ID" --engine "$ENGINE_ID" --target "$TARGET" --out "/work/tmp/$TAG-recipe" --upstream-metadata "$ENGINE_ART/upstream.json"
+else
+  install_engine_packages "$ENGINE_PKGDIR"
+fi
 ENGINE_API_DATAROOTDIR=$(pkg-config --variable=datarootdir "$ENGINE_API")
 [ -n "$ENGINE_API_DATAROOTDIR" ] || { echo "$ENGINE_API reports an empty datarootdir" >&2; exit 1; }
 set_engine_macro_paths "$ENGINE_API_DATAROOTDIR"
@@ -401,7 +427,9 @@ step pkg-verify
 VMOD_DIR=$(pkg-config --variable=vmoddir "$ENGINE_API")
 [ -n "$VMOD_DIR" ] || { echo "$ENGINE_API reports an empty VMOD directory" >&2; exit 1; }
 PACKAGE_FILE=$(select_native_package "$PKGFMT" "$VMOD_PACKAGE_NAME" "$OUT"/*)
-python3 /repo/tools/package_contract.py \
+ABI_ARGS=()
+if [ "$ENGINE_PACKAGE_PROVIDER" = upstream ]; then ABI_ARGS=(--strict-abi "$STRICT_ABI"); fi
+python3 /repo/tools/package_contract.py "${ABI_ARGS[@]}" \
   --format "$PKGFMT" \
   --package "$PACKAGE_FILE" \
   --name "$VMOD_PACKAGE_NAME" \
@@ -431,6 +459,16 @@ esac
 step pkg-install
 VPKG="/work/packages/$VMOD_PACKAGE_NAME-$ENGINE_ID-$TARGET"
 ENGINE_PKGDIR="$ENGINE_ART/engine-$ENGINE_ID-$TARGET-pkgs"
+if [ "$ENGINE_PACKAGE_PROVIDER" = upstream ]; then
+  . /repo/scripts/upstream-varnish.sh
+  repository
+  case "$PKGFMT" in
+  deb) apt_install_retry "$VPKG"/*.deb "varnish=$UPSTREAM_VERSION" ;;
+  rpm) dnf_install_retry "$VPKG"/*.rpm "varnish-$UPSTREAM_VERSION" ;;
+  esac
+  load_upstream_modules $VMOD_MODULES
+  exit 0
+fi
 case "$PKGFMT" in
 deb)
   install_engine_packages "$ENGINE_PKGDIR" "$VPKG"/"$VMOD_PACKAGE_NAME"_*.deb

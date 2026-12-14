@@ -21,6 +21,7 @@ sources:
       commit: "d117ed322d75c06d40324180746f6973b99424b3"
       version: "0.3.0+git20260922"
 package:
+  varnish_package: vmod-jq
   summary: JSON processing VMOD for Varnish Cache and Vinyl Cache
   description:
     - libvmod-jq parses and queries JSON values from VCL through the jq

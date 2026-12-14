@@ -29,7 +29,7 @@ Source0:        @PACKAGE_NAME@-@RPM_VERSION@.tar.gz
 
 @RPM_BUILD_REQUIRES@
 
-Requires:       @ENGINE_RUNTIME_PACKAGE@%{?_isa} = @ENGINE_RPM_PKG_VERSION@
+@RPM_RUNTIME_REQUIRES@
 
 %description
 @RPM_DESCRIPTION@
@@ -71,7 +71,7 @@ python3 /repo/tools/cargo-artifacts.py \
 # Explicit make: %%make_install hardwires the install target, which implies
 # all-am and can build auxiliary programs the install never ships
 # (decision 26).
-%{__make} %{?_smp_mflags} @INSTALL_TARGET@ DESTDIR=%{buildroot} INSTALL="%{__install} -p"
+%{__make} %{?_smp_mflags} @INSTALL_TARGET@@VMOD_INSTALL_ARGS@ DESTDIR=%{buildroot} INSTALL="%{__install} -p"
 python3 /repo/tools/vmod-artifacts.py \
   --stage-root "%{buildroot}" \
   --vmod-dir "%{vmoddir}" \

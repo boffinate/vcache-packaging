@@ -25,6 +25,7 @@ sources:
       commit: "f1bda0b1b6684acc2a9868824c117646ed5180f6"
       version: "1.1.1"
 package:
+  varnish_package: vmod-digest
   summary: Message digest and Base64 VMOD for Varnish Cache and Vinyl Cache
   description:
     - libvmod-digest computes HMACs and message digests, and encodes or

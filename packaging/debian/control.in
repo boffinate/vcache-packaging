@@ -8,6 +8,6 @@ Homepage: @HOMEPAGE@
 
 Package: @PACKAGE_NAME@
 Architecture: any
-Depends: ${misc:Depends}, ${shlibs:Depends}, @ENGINE_RUNTIME_PACKAGE@ (= @ENGINE_DEB_PKG_VERSION@)
+Depends: ${misc:Depends}, ${shlibs:Depends}, @DEB_RUNTIME_DEPENDS@
 Description: @SUMMARY@
 @DEB_DESCRIPTION@

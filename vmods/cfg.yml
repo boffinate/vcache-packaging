@@ -13,6 +13,7 @@ sources:
     commit: "1b192dc69fce3e7250745e1bb28b4a4502642659"
     version: "22.1"
 package:
+  varnish_package: vmod-cfg
   summary: Configuration and environment VMOD for Varnish Cache and Vinyl Cache
   description:
     - libvmod-cfg exposes configuration values and selected process

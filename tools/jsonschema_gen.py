@@ -214,6 +214,7 @@ def build_engines() -> dict:
                 "Requires kind: release. Defaults to \"false\".",
                 enum=["true", "false"],
             ),
+            "package_provider": _string("Published engine provider; compatibility and trunk builds still use source.", enum=["built", "upstream"]),
             "package_revision": _string(
                 'Quoted positive packaging revision for a packages "true" engine.',
                 pattern=matrix.PACKAGE_REVISION_RE.pattern,
@@ -383,6 +384,8 @@ def build_vmod() -> dict:
                     "description": "An engine family, as engines.yml 'family' spells it.",
                 },
             ),
+            "revision": _string("Independent VMOD packaging revision for the official Varnish provider.", pattern=matrix.PACKAGE_REVISION_RE.pattern),
+            "varnish_package": _string("Official Varnish package owning these modules; excludes our overlapping Varnish package."),
             "promoted": _string(
                 'Promotion gate (decision 15): package cells expand only when '
                 'this is "true", so a new entry cannot block the release gate. '

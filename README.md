@@ -1,6 +1,6 @@
 # vcache-packaging v2
 
-Basic, best-effort APT/RPM packages of pinned Vinyl Cache or Varnish Cache engines plus selected VMODs, for users who do not want to compile. They are convenience artifacts, not distro-quality replacements. The compatibility matrix shows which VMODs build and load against Vinyl Cache and Varnish Cache versions, including trunk, as early warning.
+Basic, best-effort APT/RPM packages of pinned Vinyl Cache engines and selected VMODs, including additional VMODs built against Varnish Software's official Varnish SDK, for users who do not want to compile. They are convenience artifacts, not distro-quality replacements. The compatibility matrix shows which VMODs build and load against Vinyl Cache and Varnish Cache versions, including trunk, as early warning.
 
 - What this project is and is not: [SCOPE.md](SCOPE.md)
 - How it works, schemas and contracts: [DESIGN.md](DESIGN.md)
@@ -34,7 +34,7 @@ python3 tools/matrix.py render --state-file work/state.json --out work/index.htm
 
 The release workflow also installs each complete engine/target package cohort in one fresh container and starts the family daemon with a generated VCL that imports every promoted module.
 
-The GNU-hosted `basicauth`, `dict`, `remoteip`, and `tbf` VMODs are temporarily disabled because their Git provider blocks automated access. Their manifests and pins are retained in [docs/disabled-vmods/](docs/disabled-vmods/README.md). The independent [upstream Varnish overlay experiment](docs/upstream-varnish-overlay.md) builds cachetag against the official SDK; it does not publish packages or affect release eligibility.
+The GNU-hosted `basicauth`, `dict`, `remoteip`, and `tbf` VMODs are temporarily disabled because their Git provider blocks automated access. Their manifests and pins are retained in [docs/disabled-vmods/](docs/disabled-vmods/README.md). Varnish releases use the [official provider adoption contract](docs/official-varnish-adoption.md): our repository supplies additional VMODs, while Varnish Software supplies the engine, SDK and its own VMODs. The independent [overlay experiment](docs/upstream-varnish-overlay.md) remains available for diagnostic builds.
 
 The supported release engines are Vinyl Cache 9.1.1 and Varnish Cache 9.1.1. Vinyl Cache 9.0.2 and Varnish Cache 9.0.4 are retired from packaging and the compatibility matrix. See the [9.1.1 engine and VMOD update audit](docs/20261212-engine-vmod-update.md) for pin choices and validation.
 
@@ -46,7 +46,7 @@ Copy an existing `vmods/<id>.yml` (keeping its modeline first line), edit it wit
 
 ## Publishing packages
 
-Release tags include the engine-wide package revision: `<engine-id>-r<package_revision>-<target>`, for example `vinyl-9.0.1-r9-debian-13-amd64`. Bump `package_revision` before rebuilding changed packages. Every target of a revision must use the same packaging commit. Recover failed targets by rerunning the original workflow run. If main has advanced since a filtered run, use a new revision to publish targets that run omitted.
+Release tags include the publication cohort revision: `<engine-id>-r<package_revision>-<target>`, for example `vinyl-9.0.1-r9-debian-13-amd64`. For Vinyl, bump `package_revision` before rebuilding changed packages. For official-provider Varnish, bump the changed VMOD's independent `package.revision` when needed and bump the engine's cohort revision before publishing changed release contents. Every target of a revision must use the same packaging commit. Recover failed targets by rerunning the original workflow run. If main has advanced since a filtered run, use a new revision to publish targets that run omitted.
 
 When a change affects package users, add an Unreleased entry to [the distributor's package release notes](https://github.com/boffinate/vcache-repository/blob/main/CHANGELOG.md). Cover new or retired packages, engine or target support, compatibility changes, and required installation or upgrade steps. Name the affected packages and explain the impact; internal build changes belong in Git history. The distributor records when the change reaches users, so these notes have one maintained copy.
 

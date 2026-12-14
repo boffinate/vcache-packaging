@@ -247,6 +247,17 @@
           },
           "description": "Engine families this VMOD's build system supports. Gates package-mode expansion only; absent means no restriction, and compat cells are unaffected (DESIGN.md decision 13)."
         },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Independent VMOD packaging revision for the official Varnish provider.",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "varnish_package": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Official Varnish package owning these modules; excludes our overlapping Varnish package."
+        },
         "promoted": {
           "type": "string",
           "minLength": 1,

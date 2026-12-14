@@ -17,6 +17,7 @@ sources:
     commit: "d8be107b37a7d3b2049573a7bedfc2e0b1d6ce40"
     version: "0.29.0+git20260927"
 package:
+  varnish_package: varnish-modules
   summary: Collection of nine core VMODs maintained by the Varnish project
   description:
     - varnish-modules bundles nine VMODs maintained by the Varnish project

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import matrix
 import package_contract
+import upstream_varnish
 
 
 class PayloadError(Exception):
@@ -72,6 +73,8 @@ def _expected_packages(catalog: dict, engine: dict, target: dict,
                     "version": {"deb": engine_version["deb"], "rpm": engine_version["rpm"]}
                 },
             }
+            if matrix.upstream_packages(engine):
+                names = {}
             source = f"engine-{engine['id']}-{cell['target']}"
         elif mode == "package":
             try:
@@ -79,7 +82,7 @@ def _expected_packages(catalog: dict, engine: dict, target: dict,
             except KeyError as exc:
                 raise PayloadError(f"unknown VMOD row {cell['row']!r} in release cell") from exc
             resolved = matrix.resolve_source(vmod, engine)
-            version = matrix.vmod_package_version(resolved["version"], engine)
+            version = matrix.vmod_package_version(resolved["version"], engine, vmod)
             names = {
                 matrix.engine_vmod_package_name(engine, cell["row"]): {
                     "version": {
@@ -119,8 +122,8 @@ def validate_pair_payload(
 
     The metadata name and architecture are authoritative; filenames alone are
     never accepted as proof of package identity.  A pair must contain exactly
-    the runtime/development engine packages and one package for each promoted
-    VMOD cell.
+    one package for each promoted VMOD cell, plus runtime/development engine
+    packages only when this repository builds the engine.
     """
     if target["format"] not in matrix.TARGET_FORMATS:
         raise PayloadError(f"unsupported target package format {target['format']!r}")
@@ -133,6 +136,7 @@ def validate_pair_payload(
     suffix = f".{target['format']}"
     verified: list[Path] = []
     staged_metadata: dict[str, dict] = {}
+    upstream = None
     for source_name, names in expected.items():
         sources = directories[source_name]
         if not sources:
@@ -140,6 +144,14 @@ def validate_pair_payload(
         if len(sources) > 1:
             raise PayloadError(f"duplicate package artifact directory {source_name}")
         source = sources[0]
+        if not names and matrix.upstream_packages(engine):
+            try:
+                upstream = upstream_varnish.load(source / "upstream.json", engine["id"], target["id"])
+            except (OSError, ValueError) as exc:
+                raise PayloadError(f"invalid official SDK metadata: {exc}") from exc
+            if list(source.rglob("*.deb")) or list(source.rglob("*.rpm")):
+                raise PayloadError("official-provider releases must not redistribute engine packages")
+            continue
         artifacts = sorted(p for p in source.rglob(f"*{suffix}") if p.is_file())
         if not artifacts:
             raise PayloadError(f"{source_name}: no native {target['format']} artifacts")
@@ -171,12 +183,26 @@ def validate_pair_payload(
 
     runtime_name = matrix.engine_runtime_package(engine)
     runtime = staged_metadata.get(runtime_name)
-    if runtime is None:
+    if runtime is None and not matrix.upstream_packages(engine):
         raise PayloadError(f"missing staged runtime package {runtime_name!r}")
-    runtime_version = runtime["Version"]
+    runtime_version = runtime["Version"] if runtime else ""
+    if matrix.upstream_packages(engine) and upstream is None:
+        raise PayloadError("missing official SDK contract")
     for source_name, names in expected.items():
         for name, contract in names.items():
             if "runtime" not in contract:
+                continue
+            if matrix.upstream_packages(engine):
+                fields = staged_metadata[name]
+                if target["format"] == "deb":
+                    deps = [dep.strip() for dep in fields.get("Depends", "").split(",")]
+                    valid = runtime_name in deps and upstream["strict_abi"] in deps
+                else:
+                    isa = package_contract.RPM_ISA_BY_ARCH[target["package_arch"]]
+                    deps = fields.get("Requires", [])
+                    valid = f"{runtime_name}{isa}" in deps and upstream["strict_abi"] in deps
+                if not valid:
+                    raise PayloadError(f"{name}: missing official runtime presence or strict ABI dependency")
                 continue
             if not _vmod_dependency_matches(staged_metadata[name], runtime_name, runtime_version,
                                             target["format"], target["package_arch"]):

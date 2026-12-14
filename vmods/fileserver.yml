@@ -16,6 +16,7 @@ sources:
 build: cargo
 source_api_family: varnish
 package:
+  varnish_package: vmod-fileserver
   summary: Static file server VMOD for Varnish Cache
   description:
     - vmod-fileserver serves files from a configured directory through VCL.

@@ -198,6 +198,15 @@
               "false"
             ]
           },
+          "package_provider": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Published engine provider; compatibility and trunk builds still use source.",
+            "enum": [
+              "built",
+              "upstream"
+            ]
+          },
           "package_revision": {
             "type": "string",
             "minLength": 1,

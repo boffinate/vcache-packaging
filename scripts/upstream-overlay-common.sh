@@ -2,37 +2,8 @@
 OUT=/work/packages/$TAG
 EVIDENCE=/work/logs/$TAG
 mkdir -p "$OUT" "$EVIDENCE"
-repository() {
-  step upstream-repository
-  case "$PKGFMT" in
-  deb)
-    apt_update_retry
-    apt_install_retry ca-certificates curl gpg
-    mkdir -p /etc/apt/keyrings
-    download_retry https://packages.varnish-software.com/varnish/varnish.pub.asc /tmp/varnish.asc
-    gpg --batch --dearmor -o /etc/apt/keyrings/varnish.gpg /tmp/varnish.asc
-    . /etc/os-release
-    printf 'deb [signed-by=/etc/apt/keyrings/varnish.gpg] https://packages.varnish-software.com/varnish/%s %s main\n' "$ID" "$VERSION_CODENAME" > /etc/apt/sources.list.d/varnish.list
-    apt_update_retry
-    ;;
-  rpm)
-    dnf_install_retry epel-release dnf-plugins-core ca-certificates /usr/bin/curl
-    dnf config-manager --set-enabled crb
-    cat > /etc/yum.repos.d/varnish.repo <<'REPO'
-[varnish]
-name=Official Varnish
-baseurl=https://packages.varnish-software.com/varnish/el/$releasever/$basearch
-repo_gpgcheck=1
-enabled=1
-gpgcheck=0
-gpgkey=https://packages.varnish-software.com/varnish/varnish.pub.asc
-sslverify=1
-REPO
-    # Upstream authenticates the repository metadata; its RPMs are not individually signed.
-    dnf -y makecache
-    ;;
-  esac
-}
+. /repo/scripts/upstream-varnish.sh
+
 build_overlay() {
   repository
   step upstream-cohort

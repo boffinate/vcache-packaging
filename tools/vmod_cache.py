@@ -118,7 +118,7 @@ def source_input(sources: Path, item: dict) -> dict:
 def harness_input(repo_root: Path) -> dict:
     """Hash repository files that can alter VMOD build or package behaviour."""
     named = [
-        "scripts/build-engine.sh", "scripts/build-vmod.sh", "scripts/lib.sh", "tools/matrix.py", "tools/recipe.py",
+        "scripts/build-engine.sh", "scripts/build-vmod.sh", "scripts/lib.sh", "scripts/upstream-varnish.sh", "scripts/fetch-upstream-varnish.sh", "tools/upstream_varnish.py", "tools/upstream_reuse.py", "tools/matrix.py", "tools/recipe.py",
         "tools/engine_batch.py", "tools/engine_cache.py",
         "tools/package_contract.py", "tools/source_api_normalize.py", "tools/cargo-artifacts.py",
         "tools/source_digest.py", "tools/vmod_batch.py", "tools/vmod_cache.py",
@@ -147,15 +147,28 @@ def cell_manifest(item: dict, engine_artifacts: Path, sources: Path, repo_root: 
     prefix_available = prefix.is_file() and prefix.stat().st_size > 0
     packages_available = packages.is_dir() and any(path.is_file() for path in packages.iterdir())
     engine_identity_available = engine["kind"] != "trunk" or trunk_commit_available
-    engine_available = prefix_available and engine_identity_available and (item["mode"] != "package" or packages_available)
+    official = None
+    if item["mode"] == "package" and matrix.upstream_packages(engine):
+        import upstream_varnish
+        try:
+            official = upstream_varnish.load(engine_artifacts / "upstream.json", item["engine"], item["target"])
+        except (OSError, ValueError):
+            official = None
+        # A packaging revision retaining its ABI can reuse the same binary;
+        # the release cohort still validates it against the current runtime.
+        engine_available = official is not None
+    else:
+        engine_available = prefix_available and engine_identity_available and (item["mode"] != "package" or packages_available)
     return {
         "schema": SCHEMA,
         "cell": {key: item[key] for key in ("row", "engine", "target", "mode", "runner", "source_artifact")},
         # Engine artifacts are not reproducible archives. The catalog contract
         # identifies releases, while trunk additionally needs its resolved
         # commit; the artifact is still required before any cell may reuse.
-        "engine_contract": engine,
+        "engine_contract": {key: value for key, value in engine.items() if key != "package_revision"} if official else engine,
         "engine_source_commit": engine_source_commit,
+        "official_abi": official["strict_abi"] if official else None,
+        "official_vmod_dir": official["vmod_dir"] if official else None,
         "target_contract": target,
         "engine_artifacts_available": engine_available,
         "source": source,
@@ -228,7 +241,7 @@ def restore_cell(cache_dir: Path, workdir: Path, item: dict, manifest: dict) -> 
         return False
     source_result = cell / "result.json"
     result = load_result(source_result, item)
-    if result is None:
+    if result is None or (manifest.get("official_abi") and result["status"] != "pass"):
         return False
     packages = cell / "packages"
     if item["mode"] == "package" and result["status"] == "pass" and not package_payload_available(packages):

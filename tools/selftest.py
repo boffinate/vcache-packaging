@@ -3258,6 +3258,127 @@ def engine_packages_declare_build_and_systemd_contracts():
 
 
 @test
+def immutable_vmod_reuse_preserves_bytes_and_rejects_changed_source_or_abi():
+    import base64
+    import copy
+    import hashlib
+    import upstream_reuse
+    catalog = matrix.load_catalog(matrix.default_root())
+    engine = copy.deepcopy(matrix.find_engine(catalog, "varnish-9.1.1"))
+    engine["package_provider"] = "upstream"
+    catalog = {**catalog, "engines": [engine]}
+    data = b"immutable VMOD package bytes"
+    abi = "varnishd-abi-" + "a" * 40
+    manifest = (matrix.default_root() / "vmods/cachetag.yml").read_text()
+    filename = "varnish-vmod-cachetag_9.1.1+vmod1.0.4-1_arm64.deb"
+    release = dict(tag_name="varnish-9.1.1-r7-debian-13-arm64", immutable=True, assets=[dict(name=filename, state="uploaded", url="asset", digest="sha256:" + hashlib.sha256(data).hexdigest())])
+    class Api:
+        repo = "test/producer"
+        content = manifest
+        def request(self, method, endpoint):
+            if '/releases?' in endpoint:
+                return [release]
+            return dict(content=base64.b64encode(self.content.encode()).decode())
+        def _run(self, command, *, output_path, **kwargs):
+            Path(output_path).write_bytes(data)
+            return subprocess.CompletedProcess(command, 0)
+    fields = dict(Package="varnish-vmod-cachetag", Architecture="arm64", Version="9.1.1+vmod1.0.4-1", Depends="varnish, " + abi)
+    original_fields = package_contract.container_fields
+    original_payload = package_contract._container_run
+    package_contract.container_fields = lambda path, target: fields
+    package_contract._container_run = lambda *args: "./usr/lib/varnish/vmods/libvmod_cachetag.so\n"
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            metadata = root / "upstream.json"
+            metadata.write_text(json.dumps(dict(engine=engine["id"], target="debian-13-arm64", runtime_version="9.1.1-2~trixie", strict_abi=abi, vmod_dir="/usr/lib/varnish/vmods")))
+            with contextlib.redirect_stdout(io.StringIO()):
+                hit = upstream_reuse.reuse(Api(), catalog, engine["id"], "cachetag", "debian-13-arm64", metadata, root / "out")
+            ok(hit, "an immutable compatible artifact is reused without compiling")
+            eq((root / "out" / filename).read_bytes(), data, "reused bytes are unchanged")
+            api = Api()
+            commit = matrix.resolve_source(catalog["vmods"]["cachetag"], engine)["commit"]
+            api.content = manifest.replace(commit, "b" * 40)
+            try:
+                upstream_reuse.reuse(api, catalog, engine["id"], "cachetag", "debian-13-arm64", metadata, root / "bad")
+                raise Fail("same native version accepted a different source pin")
+            except ValueError:
+                pass
+            fields["Depends"] = "varnish, varnishd-abi-" + "c" * 40
+            try:
+                upstream_reuse.reuse(Api(), catalog, engine["id"], "cachetag", "debian-13-arm64", metadata, root / "bad")
+                raise Fail("same native version accepted a different engine ABI")
+            except ValueError:
+                pass
+    finally:
+        package_contract.container_fields = original_fields
+        package_contract._container_run = original_payload
+
+
+@test
+def official_release_gate_accepts_only_vmods_bound_to_the_acquired_abi():
+    import copy
+    catalog = matrix.load_catalog(matrix.default_root())
+    engine = copy.deepcopy(matrix.find_engine(catalog, "varnish-9.1.1"))
+    engine["package_provider"] = "upstream"
+    target_id = "debian-13-arm64"
+    target = {**matrix.find_target(catalog, target_id), "id": target_id}
+    cells = [{"row": engine["id"], "engine": engine["id"], "target": target_id, "mode": "engine"},
+             {"row": "cachetag", "engine": engine["id"], "target": target_id, "mode": "package"}]
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        sdk = root / f"engine-{engine['id']}-{target_id}"
+        module = root / f"packages-cachetag-{engine['id']}-{target_id}"
+        sdk.mkdir(); module.mkdir()
+        abi = "varnishd-abi-" + "a" * 40
+        metadata = dict(engine=engine["id"], target=target_id, runtime_version="9.1.1-2~trixie", strict_abi=abi, vmod_dir="/usr/lib/varnish/vmods")
+        (sdk / "upstream.json").write_text(json.dumps(metadata))
+        artifact = module / "module.deb"
+        artifact.write_bytes(b"native package queried through the metadata reader")
+        fields = dict(Package="varnish-vmod-cachetag", Architecture="arm64", Version="9.1.1+vmod1.0.4-1", Depends="varnish, " + abi)
+        reader = lambda path: fields
+        eq(release_gate.validate_pair_payload(root, catalog, engine, target, cells, metadata_reader=reader), [artifact], "official engines are acquired rather than redistributed")
+        fields["Depends"] = "varnish"
+        try:
+            release_gate.validate_pair_payload(root, catalog, engine, target, cells, metadata_reader=reader)
+            raise Fail("release without an ABI dependency was accepted")
+        except release_gate.PayloadError:
+            pass
+        fields["Depends"] = "varnish, " + abi
+        (sdk / "varnish.deb").write_bytes(b"forbidden engine payload")
+        try:
+            release_gate.validate_pair_payload(root, catalog, engine, target, cells, metadata_reader=reader)
+            raise Fail("release redistributed an engine package")
+        except release_gate.PayloadError:
+            pass
+
+
+@test
+def official_varnish_recipes_use_native_abi_and_independent_vmod_versions():
+    import copy
+    catalog = matrix.load_catalog(Path(__file__).resolve().parent.parent)
+    engine = copy.deepcopy(matrix.find_engine(catalog, "varnish-9.1.1"))
+    engine["package_provider"] = "upstream"
+    vmod = copy.deepcopy(catalog["vmods"]["cachetag"])
+    vmod["package"]["revision"] = "7"
+    abi = "varnishd-abi-" + "a" * 40
+    upstream = dict(runtime_version="9.1.1-2~trixie", strict_abi=abi, vmod_dir="/usr/lib/varnish/vmods")
+    tokens = recipe.build_tokens(vmod, engine, ("Test", "test@invalid"), datetime.now(timezone.utc), upstream)
+    eq(tokens["DEB_RUNTIME_DEPENDS"], "varnish, " + abi, "runtime revision is deliberately unconstrained")
+    eq(tokens["DEB_VERSION"], "9.1.1+vmod1.0.4-7", "own packaging revision")
+    engine["package_revision"] = "99"
+    eq(matrix.vmod_package_version("1.0.4", engine, vmod)["deb"], "9.1.1+vmod1.0.4-7", "cohort revision does not change VMOD identity")
+    upstream["strict_abi"] = "varnishd(abi)(aarch-64) = " + "a" * 40
+    tokens = recipe.build_tokens(vmod, engine, ("Test", "test@invalid"), datetime.now(timezone.utc), upstream)
+    ok("Requires:       varnish%{?_isa}\nRequires:       varnishd(abi)(aarch-64) = " in tokens["RPM_RUNTIME_REQUIRES"], "native architecture is retained")
+    owned = copy.deepcopy(vmod)
+    owned["package"]["varnish_package"] = "vmod-cachetag"
+    ok(not matrix.package_eligible(owned, engine, "debian-13-arm64"), "upstream-owned modules are excluded")
+    vinyl = matrix.find_engine(catalog, "vinyl-9.1.1")
+    ok(matrix.package_eligible(owned, vinyl, "debian-13-arm64"), "Vinyl ownership is unaffected")
+
+
+@test
 def recipe_cargo_debian_and_rpm_mapping():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -3290,6 +3411,18 @@ def recipe_cargo_debian_and_rpm_mapping():
            "Cargo RPM install follows the selected engine's pkg-config VMOD directory")
 
 
+def official_recipe_fixture(tmp, engine, target):
+    catalog = matrix.load_catalog(matrix.default_root())
+    if not matrix.upstream_packages(matrix.find_engine(catalog, engine)):
+        return None
+    version = matrix.engine_version(matrix.find_engine(catalog, engine))
+    rpm = target.startswith("el10-")
+    abi = ("varnishd(abi)(aarch-64) = " if rpm else "varnishd-abi-") + "a" * 40
+    path = Path(tmp) / (target + ".json")
+    path.write_text(json.dumps(dict(engine=engine, target=target, runtime_version=version + ("-1.el10" if rpm else "-1~trixie"), strict_abi=abi, vmod_dir="/usr/lib/varnish/vmods")))
+    return path
+
+
 @test
 def recipe_debian_generation_normalizes_underscored_vmod_package_names():
     root = matrix.default_root()
@@ -3298,12 +3431,13 @@ def recipe_debian_generation_normalizes_underscored_vmod_package_names():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "out"
         recipe.generate(root, "k8s_endpoint", selected.strip(), "debian-13-amd64", out,
+                        upstream_metadata=official_recipe_fixture(tmp, selected.strip(), "debian-13-amd64"),
                         maintainer=("Test Maintainer", "test@example.org"), now=FIXED_NOW)
         control = (out / "debian" / "control").read_text()
         changelog = (out / "debian" / "changelog").read_text()
         ok("Package: varnish-vmod-k8s-endpoint" in control,
            "Debian package names convert VMOD identifier underscores to hyphens")
-        ok("varnish-vmod-k8s-endpoint (0.1.1-" in changelog,
+        ok("varnish-vmod-k8s-endpoint (" in changelog and ("+vmod0.1.1-" in changelog or "(0.1.1-" in changelog),
            "Debian changelog starts with a valid normalized source package name and version")
 
 
@@ -3315,11 +3449,13 @@ def recipe_debian_generation_scopes_configure_arguments_to_the_declaring_vmod():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "out"
         recipe.generate(root, "querystring", selected.strip(), "debian-13-amd64", out,
+                        upstream_metadata=official_recipe_fixture(tmp, selected.strip(), "debian-13-amd64"),
                         maintainer=("Test Maintainer", "test@example.org"), now=FIXED_NOW)
         ok("dh_auto_configure -- --enable-docs" in (out / "debian" / "rules").read_text(),
            "querystring alone carries its declared documentation configure argument")
         rpm_out = Path(tmp) / "rpm-out"
         recipe.generate(root, "querystring", selected.strip(), "el10-aarch64", rpm_out,
+                        upstream_metadata=official_recipe_fixture(tmp, selected.strip(), "el10-aarch64"),
                         maintainer=("Test Maintainer", "test@example.org"), now=FIXED_NOW)
         rpm = (rpm_out / "varnish-vmod-querystring.spec").read_text()
         ok("%configure --enable-docs" in rpm,

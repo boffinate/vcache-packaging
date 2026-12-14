@@ -134,7 +134,7 @@ MAPPING_KEY_RE = re.compile(r"^[a-z0-9_.-]+$")
 KEYS = {
     "engines_doc": ({"schema", "targets", "engines"}, {"toolchains"}),
     "target": ({"image", "format", "runner", "platform", "package_arch"}, set()),
-    "engine": ({"id", "family", "series", "kind", "source", "targets"}, {"packages", "package_revision", "pkgconfig_version"}),
+    "engine": ({"id", "family", "series", "kind", "source", "targets"}, {"packages", "package_revision", "pkgconfig_version", "package_provider"}),
     "engine_source_release": ({"tarball_url", "sha256"}, set()),
     "engine_source_trunk": ({"git_url", "branch"}, set()),
     "toolchains": ({"rust"}, set()),
@@ -148,7 +148,7 @@ KEYS = {
     "vmod_source_entry": ({"ref", "version"}, {"commit"}),
     "vmod_package": (
         {"summary", "description", "license"},
-        {"build_deps", "build_target", "install_target", "configure_args", "modules", "artifacts", "cargo_features", "families", "promoted", "targets"},
+        {"build_deps", "build_target", "install_target", "configure_args", "modules", "artifacts", "cargo_features", "families", "promoted", "targets", "revision", "varnish_package"},
     ),
     "vmod_build_deps": (set(), {"debian", "rpm"}),
 }
@@ -277,6 +277,9 @@ def _load_engines(path: Path, errors: list) -> tuple[list, dict, dict]:
                 )
         elif "package_revision" in engine:
             errors.append(f'{ectx}: package_revision is valid only when packages is "true"')
+        provider = engine.get("package_provider", "built")
+        if provider not in ("built", "upstream") or (provider == "upstream" and (family != "varnish" or kind != "release" or packages != "true")):
+            errors.append(f"{ectx}: upstream package_provider requires a package-enabled Varnish release")
         source = engine.get("source")
         if not isinstance(source, dict):
             errors.append(f"{ectx}: 'source' must be a mapping")
@@ -519,6 +522,12 @@ def _load_vmods(dirpath: Path, engines: list, targets: dict, toolchains: dict, e
                         )
                 if len(values) != len(set(values)):
                     errors.append(f"{ctx}: package.families contains duplicates")
+            revision = package.get("revision", "1")
+            if not isinstance(revision, str) or not PACKAGE_REVISION_RE.fullmatch(revision):
+                errors.append(f"{ctx}: package.revision must be a positive decimal")
+            upstream_package = package.get("varnish_package")
+            if upstream_package is not None and (not isinstance(upstream_package, str) or not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", upstream_package)):
+                errors.append(f"{ctx}: invalid official varnish_package name")
             promoted = package.get("promoted")
             if promoted is not None and promoted not in ("true", "false"):
                 errors.append(
@@ -612,6 +621,10 @@ def family_contract(family: str) -> dict:
         return FAMILY_CONTRACTS[family]
     except KeyError:
         raise CatalogError(f"unknown engine family {family!r}; known families: {', '.join(FAMILIES)}") from None
+
+
+def upstream_packages(engine: dict) -> bool:
+    return engine.get("package_provider", "built") == "upstream"
 
 
 def engine_runtime_package(engine: dict) -> str:
@@ -711,7 +724,7 @@ def vmod_configure_args(vmod: dict) -> list:
     return vmod["package"].get("configure_args", [])
 
 
-def vmod_package_version(upstream_version: str, engine: dict) -> dict:
+def vmod_package_version(upstream_version: str, engine: dict, vmod: dict | None = None) -> dict:
     """DESIGN.md naming: family-, engine-, and revision-marked package versions.
 
     Debian permits a hyphen in its upstream-version component, but RPM uses a
@@ -720,6 +733,11 @@ def vmod_package_version(upstream_version: str, engine: dict) -> dict:
     version is valid in both native recipe formats.
     """
     ev = engine_version(engine)
+    if upstream_packages(engine):
+        revision = (vmod or {}).get("package", {}).get("revision", "1")
+        safe = upstream_version.replace("-", ".")
+        return {"deb": f"{ev}+vmod{upstream_version}-{revision}", "rpm_version": ev,
+                "rpm_release": f"1.vmod{safe}.{revision}"}
     marker = family_contract(engine["family"])["version_marker"]
     revision = engine["package_revision"]
     return {
@@ -776,6 +794,8 @@ def engine_targets(engine: dict, lane: str, mode: str) -> list:
 
 def package_eligible(vmod: dict, engine: dict, target: str) -> bool:
     """Whether one VMOD belongs to an engine/target package cohort."""
+    if upstream_packages(engine) and vmod["package"].get("varnish_package"):
+        return False
     families = vmod["package"].get("families")
     if families is not None and engine["family"] not in families:
         return False
@@ -1030,6 +1050,7 @@ def env_pairs(catalog: dict, engine_id: str, vmod_id: str = None, target_id: str
         ("ENGINE_KIND", engine["kind"]),
         ("ENGINE_VERSION", ev),
         ("ENGINE_PACKAGES", engine["packages"]),
+        ("ENGINE_PACKAGE_PROVIDER", engine.get("package_provider", "built")),
         ("ENGINE_RUNTIME_PACKAGE", engine_runtime_package(engine)),
         ("ENGINE_API", engine_api(engine)),
         ("ENGINE_DAEMON", engine_daemon(engine)),
@@ -1097,7 +1118,7 @@ def env_pairs(catalog: dict, engine_id: str, vmod_id: str = None, target_id: str
             rust = catalog["toolchains"]["rust"]
             pairs += [("RUST_VERSION", rust["version"]), ("RUST_BOOTSTRAP", rust["bootstrap"])]
         if resolved["version"] and engine["packages"] == "true":
-            pv = vmod_package_version(resolved["version"], engine)
+            pv = vmod_package_version(resolved["version"], engine, vmod)
             pairs += [
                 ("VMOD_DEB_VERSION", pv["deb"]),
                 ("VMOD_RPM_VERSION", pv["rpm_version"]),
@@ -1557,6 +1578,10 @@ def cmd_validate(args) -> int:
 
 def cmd_expand(args) -> int:
     catalog = load_catalog(args.root)
+    if args.family:
+        if args.lane != "release" or args.mode != "package":
+            raise CatalogError("--family only selects release package builds")
+        catalog = {**catalog, "engines": [engine for engine in catalog["engines"] if engine["family"] == args.family]}
     if args.lane == "trunk" and args.mode == "package":
         raise CatalogError("the trunk lane has no package cells; use --mode compat or all")
     if args.targets and (args.lane != "release" or args.mode != "package"):
@@ -1569,11 +1594,13 @@ def cmd_expand(args) -> int:
         source_groups = {vmod["id"]: vmod_build(vmod) for vmod in catalog["vmods"].values()}
         source_batches, source_artifacts = batch_sources(expansion["sources"], source_groups)
         outputs = {
-            "engine_batches": batch_engines(expansion["engines"]),
+            "engine_batches": batch_engines([item for item in expansion["engines"] if not (args.mode == "package" and upstream_packages(find_engine(catalog, item["engine"])))]),
             "source_batches": source_batches,
             "vmod_batches": batch_vmods(expansion["vmods"], source_artifacts),
             "package_pairs": expansion["package_pairs"],
         }
+        if args.mode == "package":
+            outputs["upstream_engines"] = [item for item in expansion["engines"] if upstream_packages(find_engine(catalog, item["engine"]))]
         print(github_output_text(outputs), end="")
     else:
         print(json.dumps(expansion["rows"], indent=2))
@@ -1691,6 +1718,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", default="github", choices=("github", "json"))
     p.add_argument("--targets", default="", help="comma-separated package-enabled release target ids")
     add_root(p)
+    p.add_argument("--family", choices=FAMILIES)
     p.set_defaults(func=cmd_expand)
 
     p = sub.add_parser("resolve", help="print the resolved ref+version for one (vmod, engine) pair")

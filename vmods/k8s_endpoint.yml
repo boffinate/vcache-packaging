@@ -15,6 +15,7 @@ sources:
 build: cargo
 source_api_family: varnish
 package:
+  varnish_package: vmod-k8s-endpoint
   summary: Kubernetes endpoint director VMOD for Varnish Cache
   description:
     - vmod-k8s_endpoint watches Kubernetes EndpointSlices and exposes a

@@ -14,6 +14,7 @@ sources:
     commit: "6d78352fb87d81604ace7099a042032601f9211e"
     version: "24.0"
 package:
+  varnish_package: vmod-redis
   summary: Redis client VMOD for Varnish Cache and Vinyl Cache
   description:
     - libvmod-redis lets VCL execute commands against one or more Redis

@@ -47,6 +47,11 @@ def main() -> int:
     if not immutable_configured:
         raise SystemExit("IMMUTABLE_RELEASES_CONFIGURED=true is required before publication")
     catalog = matrix.load_catalog(".")
+    family = os.environ.get("RELEASE_FAMILY", "all")
+    if family not in ("all", *matrix.FAMILIES):
+        raise SystemExit("invalid RELEASE_FAMILY")
+    if family != "all":
+        catalog = {**catalog, "engines": [engine for engine in catalog["engines"] if engine["family"] == family]}
     targets = matrix.release_package_target_filter(catalog, os.environ.get("RELEASE_TARGETS", ""))
     expansion = matrix.expand(catalog, "release", "package", targets)
     if not expansion["engines"] or not expansion["vmods"]:
@@ -76,7 +81,7 @@ def main() -> int:
         directory = Path("dist") / tag
         shutil.rmtree(directory, ignore_errors=True)
         try:
-            release_gate.validate_pair_payload("pkgdl", catalog, engine, matrix.find_target(catalog, target_id), cells,
+            release_gate.validate_pair_payload("pkgdl", catalog, engine, {**matrix.find_target(catalog, target_id), "id": target_id}, cells,
                                                stage_dir=directory)
         except release_gate.PayloadError as exc:
             print(f"gate FAILED for {tag}: {exc}")
@@ -84,6 +89,9 @@ def main() -> int:
             continue
         body, names = _write_release_files(directory, engine_id, target_id)
         prepared.append((tag, tag.removesuffix(target_id), directory, body, names))
+    if os.environ.get("RELEASE_PUBLISH", "true") != "true":
+        print(f"validated {len(prepared)} release pairs; publication disabled")
+        return 1 if failed else 0
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     commit = os.environ.get("GITHUB_SHA", "")
     if not repo or not commit:

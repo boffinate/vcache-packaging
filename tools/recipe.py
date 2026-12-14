@@ -5,7 +5,8 @@ One generic template set (``packaging/debian/*.in``, ``packaging/rpm/*.in``)
 plus one VMOD's catalog entry and one engine's version strings produce the
 whole recipe. Substitution is ``@TOKEN@`` replacement and nothing else; an
 unresolved token fails loudly. Naming, versioning, and the exact-version
-engine dependency follow DESIGN.md:
+engine dependency follow DESIGN.md (official-provider Varnish uses independent
+VMOD revisions and native ABI dependencies instead):
 
   * binary package ``<family>-vmod-<id>`` on both formats, with identifier
     underscores rendered as hyphens for native package-name validity;
@@ -42,6 +43,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import matrix  # noqa: E402
+import upstream_varnish
 
 DEFAULT_MAINTAINER_NAME = "Vinyl Cache Packaging"
 DEFAULT_MAINTAINER_EMAIL = "peter@mapledesign.co.uk"
@@ -106,7 +108,7 @@ def render_text(template_name: str, text: str, tokens: dict) -> str:
     return rendered
 
 
-def build_tokens(vmod: dict, engine: dict, maintainer: tuple, now: datetime) -> dict:
+def build_tokens(vmod: dict, engine: dict, maintainer: tuple, now: datetime, upstream: dict | None = None) -> dict:
     resolved = matrix.resolve_source(vmod, engine)
     if not resolved["version"]:
         raise matrix.CatalogError(
@@ -114,12 +116,16 @@ def build_tokens(vmod: dict, engine: dict, maintainer: tuple, now: datetime) -> 
             f"against engine {engine['id']!r}; packages are built from release engines only"
         )
     package = vmod["package"]
-    pv = matrix.vmod_package_version(resolved["version"], engine)
+    pv = matrix.vmod_package_version(resolved["version"], engine, vmod)
     epv = matrix.engine_package_version(engine)
     build_deps = package.get("build_deps") or {}
     runtime_package = matrix.engine_runtime_package(engine)
     deb_development_package = matrix.engine_development_package(engine, "deb")
     rpm_development_package = matrix.engine_development_package(engine, "rpm")
+    if matrix.upstream_packages(engine):
+        if upstream is None:
+            raise matrix.CatalogError("official Varnish recipes require installed SDK metadata")
+        epv = {"deb": upstream["runtime_version"], "rpm": upstream["runtime_version"]}
     build = matrix.vmod_build(vmod)
     deb_base = DEB_BASE_BUILD_DEPS + (DEB_CARGO_BUILD_DEPS if build == "cargo" else [])
     rpm_base = RPM_BASE_BUILD_REQS + (RPM_CARGO_BUILD_REQS if build == "cargo" else [])
@@ -129,7 +135,14 @@ def build_tokens(vmod: dict, engine: dict, maintainer: tuple, now: datetime) -> 
     artifacts = matrix.vmod_artifacts(vmod)
     cargo_features = matrix.vmod_cargo_features(vmod)
     configure_args = matrix.vmod_configure_args(vmod)
+    deb_runtime = f"{runtime_package} (= {epv['deb']})"
+    rpm_runtime = f"Requires:       {runtime_package}%{{?_isa}} = {epv['rpm']}"
+    if matrix.upstream_packages(engine):
+        deb_runtime = f"{runtime_package}, {upstream['strict_abi']}"
+        rpm_runtime = f"Requires:       {runtime_package}%{{?_isa}}\nRequires:       {upstream['strict_abi']}"
     return {
+        "DEB_RUNTIME_DEPENDS": deb_runtime,
+        "RPM_RUNTIME_REQUIRES": rpm_runtime,
         "PACKAGE_NAME": matrix.engine_vmod_package_name(engine, vmod["id"]),
         "VMOD_ID": vmod["id"],
         "SUMMARY": package["summary"],
@@ -160,7 +173,8 @@ def build_tokens(vmod: dict, engine: dict, maintainer: tuple, now: datetime) -> 
         "VMOD_MODULES": " ".join(modules),
         "BUILD_TARGET": package.get("build_target", "all"),
         "INSTALL_TARGET": package.get("install_target", "install"),
-        "CONFIGURE_ARGS": " ".join(configure_args),
+        "CONFIGURE_ARGS": " ".join(configure_args + ([f"VCACHEAPI_VMODDIR={upstream['vmod_dir']}", f"VARNISHAPI_VMODDIR={upstream['vmod_dir']}"] if upstream else [])),
+        "VMOD_INSTALL_ARGS": f" vmoddir={upstream['vmod_dir']}" if upstream else "",
         "MAINTAINER_NAME": maintainer[0],
         "MAINTAINER_EMAIL": maintainer[1],
         "DEB_DATE": format_datetime(now),
@@ -169,7 +183,7 @@ def build_tokens(vmod: dict, engine: dict, maintainer: tuple, now: datetime) -> 
 
 
 def generate(root, vmod_id: str, engine_id: str, target_id: str, out_dir, maintainer: tuple = None,
-             now: datetime = None) -> list:
+             now: datetime = None, upstream_metadata: Path | None = None) -> list:
     """Render the recipe for one (vmod, engine, target); returns written paths."""
     catalog = matrix.load_catalog(root)
     engine = matrix.find_engine(catalog, engine_id)
@@ -184,7 +198,8 @@ def generate(root, vmod_id: str, engine_id: str, target_id: str, out_dir, mainta
         )
     vmod = matrix.find_vmod(catalog, vmod_id)
     fmt = target_format(catalog, target_id)
-    tokens = build_tokens(vmod, engine, maintainer or maintainer_from_env(), now or datetime.now(timezone.utc))
+    upstream = upstream_varnish.load(upstream_metadata, engine_id, target_id) if upstream_metadata else None
+    tokens = build_tokens(vmod, engine, maintainer or maintainer_from_env(), now or datetime.now(timezone.utc), upstream)
     out = Path(out_dir)
     written = []
     if fmt == "deb":
@@ -215,7 +230,7 @@ def generate(root, vmod_id: str, engine_id: str, target_id: str, out_dir, mainta
 
 
 def cmd_generate(args) -> int:
-    written = generate(args.root, args.vmod, args.engine, args.target, args.out)
+    written = generate(args.root, args.vmod, args.engine, args.target, args.out, upstream_metadata=args.upstream_metadata)
     for path in written:
         print(path)
     return 0
@@ -230,6 +245,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--target", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--root", default=matrix.default_root(), help="repo root holding engines.yml and vmods/")
+    p.add_argument("--upstream-metadata", type=Path)
     p.set_defaults(func=cmd_generate)
     return parser
 

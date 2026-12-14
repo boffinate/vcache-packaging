@@ -182,12 +182,16 @@ def installed_engine_requirement(package_format: str, engine: str) -> tuple[str,
 
 def verify_vmod(package_format: str, package: Path, expected_name: str,
                 expected_arch: str, engine: str, vmod_dir: str,
-                modules: list[str]) -> None:
+                modules: list[str], strict_abi: str | None = None) -> None:
     if package_format == "deb":
         metadata = deb_fields(package)
         payload = deb_payload(package)
         engine_version, requirement = installed_engine_requirement(package_format, engine)
-        if not deb_exact_dependency(metadata.get("Depends", ""), engine, engine_version):
+        if strict_abi:
+            deps = [dep.strip() for dep in metadata.get("Depends", "").split(",")]
+            if engine not in deps or strict_abi not in deps:
+                raise ContractError("official VMOD must require runtime presence and its strict ABI")
+        elif not deb_exact_dependency(metadata.get("Depends", ""), engine, engine_version):
             raise ContractError(
                 f"{package.name}: missing exact dependency {requirement!r}; "
                 f"Depends is {metadata.get('Depends', '')!r}"
@@ -197,7 +201,11 @@ def verify_vmod(package_format: str, package: Path, expected_name: str,
         payload = rpm_payload(package)
         _, requirement = installed_engine_requirement(package_format, engine)
         requires = run(["rpm", "-qp", "--requires", str(package)]).splitlines()
-        if requirement not in requires:
+        if strict_abi:
+            isa = run(["rpm", "--eval", "%{?_isa}"]).strip()
+            if f"{engine}{isa}" not in requires or strict_abi not in requires:
+                raise ContractError("official VMOD must require native runtime presence and its strict ABI")
+        elif requirement not in requires:
             raise ContractError(
                 f"{package.name}: missing exact dependency {requirement!r}; "
                 f"native Requires are {requires!r}"
@@ -227,6 +235,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--arch", required=True)
     parser.add_argument("--engine-package", required=True)
     parser.add_argument("--vmod-dir", required=True)
+    parser.add_argument("--strict-abi")
     parser.add_argument("--modules", nargs="+", required=True)
     return parser
 
@@ -235,7 +244,7 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         verify_vmod(args.format, args.package, args.name, args.arch,
-                    args.engine_package, args.vmod_dir, args.modules)
+                    args.engine_package, args.vmod_dir, args.modules, args.strict_abi)
     except ContractError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

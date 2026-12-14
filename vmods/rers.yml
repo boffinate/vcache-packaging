@@ -16,6 +16,7 @@ sources:
 build: cargo
 source_api_family: varnish
 package:
+  varnish_package: vmod-rers
   summary: Regular expression replacement VMOD for Varnish Cache
   description:
     - vmod-rers provides regular expression replacement helpers for VCL.

@@ -26,6 +26,9 @@ PACKAGE_REL=${PACKAGE_DIR#"$WORKDIR"/}
   printf "TAG='%s'\nTARGET='%s'\nPKGFMT='%s'\n" "$TAG" "$TARGET" "$TARGET_FORMAT"
   printf "PACKAGE_ROOT='/work/%s'\n" "$PACKAGE_REL"
 } >> "$ENVFILE"
+if [ "$ENGINE_PACKAGE_PROVIDER" = upstream ]; then
+  python3 "$REPO_ROOT/tools/upstream_varnish.py" env --engine "$ENGINE_ID" --target "$TARGET" --metadata "$PACKAGE_DIR/upstream.json" >> "$ENVFILE"
+fi
 
 INNER="$WORKDIR/tmp/$TAG.sh"
 write_inner_prologue "$INNER" "$TAG"
@@ -38,6 +41,18 @@ rpm) mapfile -t PACKAGES < <(find "$PACKAGE_ROOT" -type f -name '*.rpm' | sort) 
 esac
 [ "${#PACKAGES[@]}" -gt 0 ] || { echo "no native packages under $PACKAGE_ROOT" >&2; exit 1; }
 
+if [ "$ENGINE_PACKAGE_PROVIDER" = upstream ]; then
+  . /repo/scripts/upstream-varnish.sh
+  repository
+  case "$PKGFMT" in
+  deb) apt_install_retry "varnish=$UPSTREAM_VERSION" "${PACKAGES[@]}" ;;
+  rpm) dnf_install_retry "varnish-$UPSTREAM_VERSION" "${PACKAGES[@]}" ;;
+  esac
+  for module in $COHORT_MODULES; do test -f "$VMOD_DIR/libvmod_$module.so"; done
+  load_upstream_modules $COHORT_MODULES
+  echo "official Varnish VMOD cohort passed without SDK installation"
+  exit 0
+fi
 step install
 case "$PKGFMT" in
 deb)

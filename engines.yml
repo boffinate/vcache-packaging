@@ -72,7 +72,8 @@ engines:
       tarball_url: https://github.com/varnish/varnish/releases/download/varnish-9.1.1/varnish-9.1.1.tar.gz
       sha256: "4e8fa30ba1533798a6e1eff5a9dc0ea2217e3c28b11e83f4db6b65cfbb6c463c"
     packages: "true"
-    package_revision: "3"
+    package_revision: "4"
+    package_provider: upstream
     targets:
       - debian-13-amd64
       - debian-13-arm64

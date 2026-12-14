@@ -12,6 +12,7 @@ sources:
     commit: "120441fc70c980ca85d9c6f2dca74b39ac07b668"
     version: "1.0.4"
 package:
+  revision: "1"
   summary: Tag-based cache invalidation VMOD for Varnish Cache and Vinyl Cache
   description:
     - Cachetag adds tag-based invalidation to Varnish Cache and Vinyl Cache,

@@ -18,6 +18,7 @@ sources:
 build: cargo
 source_api_family: varnish
 package:
+  varnish_package: vmod-oidc
   summary: OpenID Connect authentication VMOD for Varnish Cache
   description:
     - vmod-oidc lets Varnish act as an OpenID Connect relying party.
