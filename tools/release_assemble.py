@@ -27,16 +27,23 @@ def _results() -> tuple[dict, dict]:
     return results, cohorts
 
 
-def _write_release_files(directory: Path, engine: str, target: str) -> tuple[Path, list[str]]:
+def _write_release_files(directory: Path, engine: str, target: str, *, upstream: bool = False) -> tuple[Path, list[str]]:
     names = sorted(path.name for path in directory.iterdir() if path.is_file())
     sums = subprocess.run(["sha256sum", "--", *names], cwd=directory, check=True,
                           stdout=subprocess.PIPE, text=True).stdout
     (directory / "SHA256SUMS").write_text(sums)
     body = Path(f"body-{directory.name}.md")
+    provider = (
+        "Varnish Software supplies the runtime, SDK and its own VMODs. This release contains our additional VMODs only. "
+        "Runtime dependencies require the official engine and its strict ABI capability. Compatible engine packaging revisions do not require a VMOD rebuild.\n\n"
+        "Existing installations require an explicit provider migration, including engine downgrades where necessary and replacement of upstream-owned modules. "
+        "Read the [adoption and migration notes](https://github.com/boffinate/vcache-packaging/blob/main/docs/official-varnish-adoption.md) before upgrading.\n\n"
+        if upstream else ""
+    )
     body.write_text(
         "This release contains every packaged module for this target, or it would not have been published.\n\n"
         f"Packages built from the pinned release catalog for `{target}`, against engine `{engine}`. "
-        "Every package below passed its build-and-install-and-load check.\n\n## Packages\n\n" +
+        "Every package below passed its build-and-install-and-load check.\n\n" + provider + "## Packages\n\n" +
         "".join(f"- `{name}`\n" for name in names)
     )
     return body, names
@@ -87,7 +94,7 @@ def main() -> int:
             print(f"gate FAILED for {tag}: {exc}")
             failed = True
             continue
-        body, names = _write_release_files(directory, engine_id, target_id)
+        body, names = _write_release_files(directory, engine_id, target_id, upstream=matrix.upstream_packages(engine))
         prepared.append((tag, tag.removesuffix(target_id), directory, body, names))
     if os.environ.get("RELEASE_PUBLISH", "true") != "true":
         print(f"validated {len(prepared)} release pairs; publication disabled")
