@@ -1,0 +1,60 @@
+name: experimental upstream Varnish overlay
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    outputs:
+      engine: ${{ steps.catalog.outputs.engine }}
+      matrix: ${{ steps.catalog.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: catalog
+        run: |
+          engine=$(python3 tools/matrix.py select-engine --family varnish --kind release)
+          echo "engine=$engine" >> "$GITHUB_OUTPUT"
+          python3 - "$engine" >> "$GITHUB_OUTPUT" <<'PYCODE'
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0, 'tools')
+          import matrix
+          catalog = matrix.load_catalog(Path('.'))
+          engine = matrix.find_engine(catalog, sys.argv[1])
+          print('matrix=' + json.dumps({'include': [dict(target=t, runner=catalog['targets'][t]['runner']) for t in engine['targets']]}))
+          PYCODE
+
+  overlay:
+    needs: select
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/probe-upstream-varnish-overlay.sh "${{ needs.select.outputs.engine }}" "${{ matrix.target }}" work
+      - if: startsWith(matrix.target, 'debian-')
+        run: scripts/probe-upstream-varnish-revisions.sh "${{ needs.select.outputs.engine }}" "${{ matrix.target }}" work/revisions
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: experimental-upstream-varnish-overlay-${{ matrix.target }}
+          path: |
+            work/packages/
+            work/logs/
+            work/revisions/earlier/packages/
+            work/revisions/**/logs/
+          if-no-files-found: error
+      - if: always()
+        run: |
+          echo "## Experimental upstream overlay: ${{ matrix.target }}" >> "$GITHUB_STEP_SUMMARY"
+          find work -name cohort.txt -o -name summary.txt -o -name solver-summary.txt | sort | while read -r file; do
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat "$file" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
