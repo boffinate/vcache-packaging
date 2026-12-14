@@ -41,6 +41,7 @@ Path('/work/tmp/revision-pair.env').write_text(f"EARLIER='{pair[0]}'\nLATER='{pa
 PY
 . /work/tmp/revision-pair.env
 cp /work/tmp/revision-pair.env "$EVIDENCE/revision-pair.txt"
+: > "$EVIDENCE/revision-summary.txt"
 if [ "$PKGFMT" = rpm ]; then
   step revision-abi-comparison
   dnf_install_retry "varnish-$EARLIER"
@@ -60,8 +61,6 @@ run_in_container "$TARGET_IMAGE" "$TARGET_PLATFORM" "$WORKDIR" "$TAG.sh" "$WORKD
 . "$WORKDIR/tmp/revision-pair.env"
 OVERLAY_UPSTREAM_VERSION=$EARLIER "$REPO_ROOT/scripts/probe-upstream-varnish-overlay.sh" "$ENGINE" "$TARGET" "$WORKDIR/earlier"
 BUILD_TAG="upstream-overlay-$ENGINE-$TARGET"
-SUMMARY="$WORKDIR/logs/$TAG/revision-summary.txt"
-: > "$SUMMARY"
 for strategy in exact source abi; do
   cp "$WORKDIR/earlier/tmp/$BUILD_TAG.env" "$WORKDIR/tmp/$TAG.env"
   printf "EARLIER='%s'\nLATER='%s'\nSTRATEGY='%s'\nBUILD_TAG='%s'\nREVISION_TAG='%s'\n" "$EARLIER" "$LATER" "$strategy" "$BUILD_TAG" "$TAG" >> "$WORKDIR/tmp/$TAG.env"
