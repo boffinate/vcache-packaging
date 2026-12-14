@@ -16,7 +16,7 @@ Build dependencies select the exact official SDK used by the acquisition job. Ru
 
 Dispatch `release.yml` with `family=varnish` and `publish=false` for the complete native build, package contract and runtime rehearsal. It uploads validated package artifacts without creating releases. Publication remains a manual dispatch on `main`, with the existing immutable-release acknowledgement and cohort gates. An upstream notification can dispatch the same rehearsal using those inputs; no new external credentials or automatic publication are introduced.
 
-The distributor must accept VMOD-only Varnish releases, validate their architecture and common ABI, and configure the authenticated official repository alongside our VMOD repository. Legacy source-built archives retain their existing validation contract. Coordinate the producer and distributor cutover before publishing the first adopted release.
+The distributor accepts VMOD-only Varnish releases, validates their architecture and common ABI, and configures the authenticated official repository alongside our VMOD repository. Legacy source-built archives retain their existing validation contract.
 
 ## Existing installations
 
@@ -46,3 +46,20 @@ A new engine ABI requires rebuilt strict VMODs. A new Varnish source release fir
 The six-target experiment passed on native GitHub runners in [run 49361024248](https://github.com/boffinate/vcache-packaging/actions/runs/49361024248), including amd64/x86_64 and ARM targets. The first run exposed a Linux host/container ownership error in summary creation; the corrected run passed all jobs. The real Debian and RPM packaging-revision tests retained unchanged cachetag binaries across official `9.1.0-1` to `9.1.0-2` upgrades. See [the experiment report](upstream-varnish-overlay.md) for ABI values and detailed solver results.
 
 The complete production rehearsal passed on all six targets in [run 49365872494](https://github.com/boffinate/vcache-packaging/actions/runs/49365872494): official SDK acquisition, all selected additional VMOD packages, individual load checks, fresh-container cohort installation and release payload validation. No Varnish engine was built or published. Production recipe and migration results use independently versioned `varnish-vmod-cachetag`, rather than the experimental package namespace.
+
+Production adoption went live on 2026-12-14. [Release run 49370694889](https://github.com/boffinate/vcache-packaging/actions/runs/49370694889) passed all six builds and cohort checks, then published 124 VMOD packages in six immutable releases. None contains an engine or SDK package. Signed fixed-repository canaries passed for [Debian amd64](https://github.com/boffinate/vcache-repository/actions/runs/49375246312) and [EL10 x86_64](https://github.com/boffinate/vcache-repository/actions/runs/49376415408) before the current repositories changed.
+
+Every target then passed installation from both its signed fixed repository and its signed current repository in separate fresh native containers:
+
+| Target | Publication and public-client checks |
+|---|---|
+| Debian 13 amd64 | [Passed](https://github.com/boffinate/vcache-repository/actions/runs/49377362405) |
+| Debian 13 arm64 | [Passed](https://github.com/boffinate/vcache-repository/actions/runs/49378492000) |
+| Ubuntu 26.04 amd64 | [Passed](https://github.com/boffinate/vcache-repository/actions/runs/49380156604) |
+| Ubuntu 26.04 arm64 | [Passed](https://github.com/boffinate/vcache-repository/actions/runs/49381548658) |
+| EL10 x86_64 | [Passed](https://github.com/boffinate/vcache-repository/actions/runs/49383313768) |
+| EL10 aarch64 | [Passed](https://github.com/boffinate/vcache-repository/actions/runs/49385493537) |
+
+Live configuration checks confirmed `9.1.1-r4` and the official engine repository on all six Varnish targets. All six Vinyl repositories remain at `9.1.1-r3` with their existing provider and signature checks. A cache-miss reuse test also retrieved the published Debian arm64 and EL10 aarch64 cachetag artifacts unchanged, verifying their pinned source, asset digest, native ABI dependencies and module payload. Signed publisher round-trip tests passed, including a native regression test that keeps the official engine repository out of republished legacy Varnish archives.
+
+No target remains awaiting CI. The unexplained intermittent upstream cachetag test, administrator review of other installed VMOD combinations and service configuration differences, and security-response timing remain the practical limits described above and in the experiment report. Upstream notification integration remains proposed; no external credentials or automatic publication were enabled.
