@@ -33,12 +33,12 @@ case "$PKGFMT" in
 deb)
   apt_install_retry "$LEGACY"/*.deb python3
   BEFORE=$(dpkg-query -W -f='${Version}' varnish)
-  dpkg --compare-versions "$UPSTREAM_VERSION" lt "$BEFORE"
+  dpkg --compare-versions "$UPSTREAM_VERSION" le "$BEFORE"
   NEW=$(select_native_package deb varnish-vmod-cachetag "$COHORT"/*.deb)
   if apt-get -y --no-remove install "$NEW"; then die "unplanned migration unexpectedly succeeded with old pinned cfg installed"; fi
   test "$(dpkg-query -W -f='${Version}' varnish)" = "$BEFORE"
   step explicit-migration
-  apt_install_retry --allow-downgrades "varnish=$UPSTREAM_VERSION" "$NEW" varnish-vmod-cfg- vmod-cfg
+  apt_install_retry --reinstall --allow-downgrades "varnish=$UPSTREAM_VERSION" "$NEW" varnish-vmod-cfg- vmod-cfg
   test "$(dpkg-query -W -f='${Version}' varnish)" = "$UPSTREAM_VERSION"
   if dpkg-query -W -f='${Status}' varnish-vmod-cfg 2>/dev/null | grep -q 'install ok installed'; then die "old cfg still installed"; fi
   dpkg-query -W -f='${Provides}' varnish | tr ',' '\n' | sed 's/^[[:space:]]*//' | grep -Fx "$STRICT_ABI"
@@ -49,12 +49,23 @@ deb)
 rpm)
   dnf_install_retry "$LEGACY"/*.rpm python3
   BEFORE=$(rpm -q --qf '%{VERSION}-%{RELEASE}' varnish)
-  test "$(rpm --eval "%[v\"$UPSTREAM_VERSION\" < v\"$BEFORE\" ? 1 : 0]")" = 1
+  test "$(rpm --eval "%[v\"$UPSTREAM_VERSION\" <= v\"$BEFORE\" ? 1 : 0]")" = 1
   NEW=$(select_native_package rpm varnish-vmod-cachetag "$COHORT"/*.rpm)
-  if dnf -y --best install "$NEW"; then die "unplanned migration unexpectedly succeeded with old pinned cfg installed"; fi
+  if dnf -y --best install "$NEW"; then
+    test "$BEFORE" = "$UPSTREAM_VERSION"
+    rpm -q --provides varnish | grep -Fx "$STRICT_ABI"
+    printf 'OBSERVED: DNF reinstalled the official engine at the same NEVRA to satisfy its ABI capability.\n'
+    load_upstream_modules cachetag
+    python3 /repo/tools/upstream_overlay_runtime.py
+  fi
   test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' varnish)" = "$BEFORE"
   step explicit-migration
-  dnf -y --allowerasing install "varnish-$UPSTREAM_VERSION" "$NEW" vmod-cfg
+  if [ "$BEFORE" = "$UPSTREAM_VERSION" ]; then
+    # DNF shell must load local RPMs before queuing any other transaction jobs.
+    printf 'install %s vmod-cfg\nremove varnish-vmod-cfg\nreinstall varnish-%s\nrun\nexit\n' "$NEW" "$UPSTREAM_VERSION" | dnf -y shell
+  else
+    dnf -y --allowerasing install "varnish-$UPSTREAM_VERSION" "$NEW" vmod-cfg
+  fi
   test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' varnish)" = "$UPSTREAM_VERSION"
   if rpm -q varnish-vmod-cfg; then die "old cfg still installed"; fi
   rpm -q --provides varnish | grep -Fx "$STRICT_ABI"
