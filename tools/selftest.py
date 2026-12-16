@@ -1233,6 +1233,28 @@ def production_release_expansion_fits_github_limits():
        "production GitHub output stays within the per-job output limit")
 
 
+@test
+def release_expansion_acquires_official_sdks_without_losing_compat_engines():
+    catalog = matrix.load_catalog(matrix.default_root())
+    for mode in ("all", "package", "compat"):
+        code, out, err = run_cli(["expand", "--lane", "release", "--mode", mode, "--format", "github"])
+        eq(code, 0, f"{mode} expansion succeeds: {err}")
+        outputs = {key: json.loads(value) for key, value in (line.split("=", 1) for line in out.splitlines())}
+        expansion = matrix.expand(catalog, "release", mode)
+        official = [item for item in expansion["engines"]
+                    if matrix.upstream_packages(matrix.find_engine(catalog, item["engine"]))]
+        ok(official, "production catalog exercises official-provider engines")
+        engines = [item for batch in outputs["engine_batches"] for item in json.loads(batch["items"])]
+        if mode == "compat":
+            ok("upstream_engines" not in outputs, "compat-only runs need no official SDK")
+        else:
+            eq(outputs["upstream_engines"], official, f"{mode} acquires every official SDK")
+        expected = [item for item in expansion["engines"] if mode != "package" or item not in official]
+        eq(sorted(engines, key=lambda item: (item["engine"], item["target"])),
+           sorted(expected, key=lambda item: (item["engine"], item["target"])),
+           f"{mode} retains precisely the required source-built engines")
+
+
 # ---------------------------------------------------------------------------
 # env
 # ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       engine_batches: ${{ steps.expand.outputs.engine_batches }}
+      upstream_engines: ${{ steps.expand.outputs.upstream_engines }}
       source_batches: ${{ steps.expand.outputs.source_batches }}
       vmod_batches: ${{ steps.expand.outputs.vmod_batches }}
     steps:
@@ -111,8 +112,32 @@ jobs:
         name: report engine batch failure
         run: exit 1
 
+  upstream:
+    if: needs.expand.outputs.upstream_engines != '[]'
+    needs: expand
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.expand.outputs.upstream_engines) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/fetch-upstream-varnish.sh "${{ matrix.engine }}" "${{ matrix.target }}" work
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: engines-${{ matrix.target }}-upstream
+          path: work/artifacts/
+          if-no-files-found: error
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: logs-upstream-${{ matrix.target }}
+          path: work/logs/
+
   vmod:
-    needs: [expand, engine, vmod_source]
+    needs: [expand, engine, upstream, vmod_source]
     if: ${{ !cancelled() }}
     strategy:
       max-parallel: 20
@@ -130,7 +155,7 @@ jobs:
       items: ${{ matrix.items }}
 
   publish:
-    needs: [expand, engine, vmod]
+    needs: [expand, engine, upstream, vmod]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25

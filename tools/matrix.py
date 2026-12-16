@@ -1599,7 +1599,7 @@ def cmd_expand(args) -> int:
             "vmod_batches": batch_vmods(expansion["vmods"], source_artifacts),
             "package_pairs": expansion["package_pairs"],
         }
-        if args.mode == "package":
+        if args.lane == "release" and args.mode in ("package", "all"):
             outputs["upstream_engines"] = [item for item in expansion["engines"] if upstream_packages(find_engine(catalog, item["engine"]))]
         print(github_output_text(outputs), end="")
     else:
