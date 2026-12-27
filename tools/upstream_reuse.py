@@ -16,6 +16,7 @@ from urllib.parse import quote
 
 import matrix
 import package_contract as native
+import release_gate
 import release_publish
 import upstream_varnish
 import yaml_subset
@@ -62,7 +63,15 @@ def reuse(api, catalog, engine_id, vmod_id, target_id, metadata, out):
     name = matrix.engine_vmod_package_name(engine, vmod_id)
     source = matrix.resolve_source(vmod, engine)
     version = matrix.vmod_package_version(source['version'], engine, vmod)
-    suffix = '.' + target['format']
+    # Match the same filenames we staged for GitHub. validate() compares the
+    # original version inside the package, where a tilde still sorts before a dot.
+    if target['format'] == 'deb':
+        prefix = f"{name}_{version['deb']}_"
+        suffix = f"{target['package_arch']}.deb"
+    else:
+        prefix = f"{name}-{version['rpm_version']}-{version['rpm_release']}."
+        suffix = f"{target['package_arch']}.rpm"
+    prefix = release_gate.github_release_asset_name(Path(prefix))
     tag_pattern = re.compile(re.escape(engine_id) + r'-r[1-9][0-9]*-' + re.escape(target_id))
     for release in release_publish._releases(api):
         tag = release.get('tag_name', '')
@@ -70,11 +79,10 @@ def reuse(api, catalog, engine_id, vmod_id, target_id, metadata, out):
             continue
         assets = release_publish._release_assets(release)
         for filename, asset in assets.items():
-            if not filename.startswith(name + ('_' if target['format'] == 'deb' else '-')) or not filename.endswith(suffix):
-                continue
-            if target['format'] == 'deb' and filename != f"{name}_{version['deb']}_{target['package_arch']}.deb".replace('~', '.'):
-                continue
-            if target['format'] == 'rpm' and not filename.startswith(f"{name}-{version['rpm_version']}-{version['rpm_release']}"):
+            if target['format'] == 'deb':
+                if filename != prefix + suffix:
+                    continue
+            elif not (filename.startswith(prefix) and filename.endswith('.' + suffix)):
                 continue
             record = api.request('GET', f'repos/{api.repo}/contents/vmods/{vmod_id}.yml?ref={quote(tag, safe="")}')
             previous = yaml_subset.parse(base64.b64decode(record['content']).decode())

@@ -3332,6 +3332,26 @@ def immutable_vmod_reuse_preserves_bytes_and_rejects_changed_source_or_abi():
                 raise Fail("same native version accepted a different engine ABI")
             except ValueError:
                 pass
+
+            # GitHub normalizes the tilde in the asset name. RPM keeps it in Release.
+            rpm_name = "varnish-vmod-all-healthy-9.1.1-1.vmod0.master.1.el10.aarch64.rpm"
+            release["tag_name"] = "varnish-9.1.1-r4-el10-aarch64"
+            release["assets"][0]["name"] = rpm_name
+            api.content = (matrix.default_root() / "vmods/all-healthy.yml").read_text()
+            abi = "varnishd(abi)(aarch-64) = " + "a" * 40
+            metadata.write_text(json.dumps(dict(engine=engine["id"], target="el10-aarch64",
+                                                runtime_version="9.1.1-1.el10", strict_abi=abi,
+                                                vmod_dir="/usr/lib64/varnish/vmods")))
+            fields = dict(Package="varnish-vmod-all-healthy", Architecture="aarch64",
+                          Version="9.1.1-1.vmod0~master.1.el10", Requires=["varnish(aarch-64)", abi])
+            package_contract._container_run = lambda *args: "/usr/lib64/varnish/vmods/libvmod_all_healthy.so\n"
+            with contextlib.redirect_stdout(io.StringIO()):
+                hit = upstream_reuse.reuse(api, catalog, engine["id"], "all-healthy", "el10-aarch64", metadata, root / "out")
+            ok(hit, "reuse RPMs with normalized GitHub asset names")
+            eq((root / "out" / rpm_name).read_bytes(), data, "reused RPM preserves its original bytes")
+            fields["Version"] = fields["Version"].replace("~", ".")
+            ok(not upstream_reuse.reuse(api, catalog, engine["id"], "all-healthy", "el10-aarch64", metadata, root / "bad"),
+               "normalization must not change the expected native version")
     finally:
         package_contract.container_fields = original_fields
         package_contract._container_run = original_payload
