@@ -38,17 +38,24 @@ install_upstream_sdk() {
 }
 load_upstream_modules() {
   local module instance pid
+  local -a storage=()
   case "$PKGFMT" in
   deb) if dpkg-query -W -f='${Status}' varnish-dev 2>/dev/null | grep -q 'install ok installed'; then die "runtime probe contains the SDK"; fi ;;
   rpm) if rpm -q varnish-devel; then die "runtime probe contains the SDK"; fi ;;
   esac
+  instance=$(mktemp -d)
   {
     printf 'vcl 4.1;\n'
-    for module in "$@"; do printf 'import %s;\n' "$module"; done
+    for module in "$@"; do
+      # Hogan's VMOD resolves its storage API from the daemon extension.
+      if [ "$module" = hogan ]; then
+        storage=(-E "$VMOD_DIR/libhogan.so" -s "hogan=hogan,$instance/hogan.db,16M")
+      fi
+      printf 'import %s;\n' "$module"
+    done
     printf 'backend default none;\n'
   } > /tmp/upstream-load.vcl
-  instance=$(mktemp -d)
-  varnishd -j none -F -a 127.0.0.1:0 -n "$instance" -f /tmp/upstream-load.vcl > /tmp/upstream-load.log 2>&1 &
+  varnishd -j none -F -a 127.0.0.1:0 -n "$instance" -f /tmp/upstream-load.vcl "${storage[@]}" > /tmp/upstream-load.log 2>&1 &
   pid=$!
   sleep 2
   if ! kill -0 "$pid" || ! varnishadm -n "$instance" status | grep -q running; then

@@ -13,7 +13,8 @@ sources:
 build: hogan
 engine_source: required
 package:
-  summary: Persistent storage and cache tags for Vinyl Cache
+  revision: "1"
+  summary: Hogan persistent storage and cache tags
   description:
     - Hogan stores cached responses in RocksDB and keeps hot bodies in RAM.
     - Load libhogan.so with the -E option before importing hogan.
@@ -45,4 +46,5 @@ package:
       - which
   families:
     - vinyl
+    - varnish
   promoted: "true"

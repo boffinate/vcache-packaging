@@ -3410,27 +3410,36 @@ def hogan_requires_the_matching_engine_and_both_libraries():
     for engine in catalog["engines"]:
         if engine["kind"] != "release":
             continue
+        family = engine["family"]
         for target in engine["targets"]:
-            eligible = engine["family"] == "vinyl"
-            eq(matrix.package_eligible(hogan, engine, target), eligible, "private storage ABI")
+            ok(matrix.package_eligible(hogan, engine, target), "package Hogan for both engines")
             modules = dict(matrix.cohort_env_pairs(catalog, engine["id"], target))["COHORT_MODULES"]
-            eq("hogan" in modules.split(), eligible, "cohort loads the same modules as the catalog")
-        if engine["family"] == "varnish":
-            with_error = False
-            try:
-                recipe.build_tokens(hogan, engine, ("Test", "test@example.org"), FIXED_NOW)
-            except matrix.CatalogError as error:
-                with_error = "exact dependency" in str(error)
-            ok(with_error, "direct recipe requests cannot bypass the storage ABI constraint")
+            ok("hogan" in modules.split(), "cohort loads Hogan")
+            eq("slash" in modules.split(), family == "vinyl", "SLASH is Vinyl only")
+            for module in ("hogan", "slash", "cachetag"):
+                if module == "slash" and family == "varnish":
+                    continue
+                kind = "vmod" if module == "cachetag" else "stevedore"
+                env = dict(matrix.env_pairs(catalog, engine["id"], module, target))
+                eq(env["VMOD_PACKAGE_NAME"], f"{family}-{kind}-{module}", "native package name")
+                eq(env["VMOD_MODULES"], module, "package rename preserves the VCL import")
+        upstream = None
+        if family == "varnish":
+            upstream = dict(runtime_version="9.1.1-1", strict_abi="varnishd-abi-" + "a" * 40,
+                            vmod_dir="/usr/lib/varnish/vmods")
+        tokens = recipe.build_tokens(hogan, engine, ("Test", "test@example.org"), FIXED_NOW, upstream)
+        eq(tokens["PACKAGE_NAME"], f"{family}-stevedore-hogan", "generated recipe")
+        cachetag = recipe.build_tokens(matrix.find_vmod(catalog, "cachetag"), engine,
+                                      ("Test", "test@example.org"), FIXED_NOW, upstream)
+        for dep in ("DEB_RUNTIME_DEPENDS", "RPM_RUNTIME_REQUIRES"):
+            eq(tokens[dep], cachetag[dep], "stevedores follow the engine's VMOD dependency policy")
 
     manifest = (root / "vmods/hogan.yml").read_text()
-    for edit in (("engine_source: required", ""), ("    - vinyl", "    - varnish")):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = write_fixture(Path(tmp), vmods={"hogan": must_replace(manifest, *edit)})
-            expect_catalog_error(repo, "hogan requires engine_source",
-                                 "reject a manifest without a matching engine")
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = write_fixture(Path(tmp), vmods={"hogan": must_replace(manifest, "engine_source: required", "")})
+        expect_catalog_error(repo, "hogan requires engine_source", "require private engine headers")
 
-    name = "vinyl-vmod-hogan"
+    name = "vinyl-stevedore-hogan"
     lib = "/usr/lib/vinyl-cache/vmods"
     files = [f"{lib}/libvmod_hogan.so", f"{lib}/libhogan.so"]
     files += [f"/usr/share/doc/{name}/{notice}" for notice in

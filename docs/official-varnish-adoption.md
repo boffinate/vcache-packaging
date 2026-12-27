@@ -1,6 +1,6 @@
 # Official Varnish package adoption
 
-Varnish release packages use Varnish Software's authenticated repository for the runtime and SDK. We publish additional VMODs only. Vinyl packages and the source-built compatibility and trunk lanes keep their existing behavior.
+Varnish release packages use Varnish Software's authenticated repository for the runtime and SDK. We publish additional VMODs and stevedores. Vinyl packages and the source-built compatibility and trunk lanes keep their existing behavior.
 
 ## Release contract
 
@@ -9,6 +9,8 @@ The engine catalog selects `package_provider: upstream` for a supported Varnish 
 Each VMOD has an independent `package.revision`, defaulting to `1`. Debian package versions are `<engine-source>+vmod<vmod-source>-<vmod-revision>`. RPM uses Version `<engine-source>` and Release `1.vmod<vmod-source>.<vmod-revision>%{?dist}`. Bump the VMOD revision when its packaging or build recipe changes without a source release. Bump the cohort revision before publishing changed release contents from another packaging commit. An unusual new ABI at the same engine source version also requires a new VMOD revision for rebuilt packages.
 
 Build dependencies select the exact official SDK used by the acquisition job. Runtime dependencies require `varnish` and its strict ABI capability; RPM qualifies both by native architecture. Shared-library dependency generation remains enabled. All packages in a release must require the acquired ABI. Engine packages are forbidden in an official-provider release. Every release cohort is installed and loaded in a fresh container without the Varnish SDK.
+
+`varnish-stevedore-hogan` uses the same SDK selection, version format and strict ABI dependency as `varnish-vmod-cachetag`. Hogan also needs private storage headers. Its build compares the source tree's ABI header with the installed SDK and the runtime check loads `libhogan.so` before importing the VMOD.
 
 `package.varnish_package` names the official package that owns a module. These entries remain in compatibility and trunk testing but are excluded from our Varnish publication cohort. Their Vinyl packages remain eligible. Upstream ownership must be reviewed when its module list changes; our packages must never compete for an officially owned module pathname.
 

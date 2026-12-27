@@ -511,11 +511,10 @@ def _load_vmods(dirpath: Path, engines: list, targets: dict, toolchains: dict, e
                 errors.append(f"{ctx}: package.cargo_features is legal only for build cargo")
             families = package.get("families")
             if build == "hogan" or doc.get("id") == "hogan":
-                # The extension needs the exact engine, beyond the public VMOD ABI.
                 if build != "hogan" or doc.get("id") != "hogan" or package.get("modules", ["hogan"]) != ["hogan"]:
                     errors.append(f"{ctx}: the hogan build must provide only the hogan module")
-                if doc.get("engine_source") != "required" or families != ["vinyl"]:
-                    errors.append(f"{ctx}: hogan requires engine_source: required and Vinyl-only packages")
+                if doc.get("engine_source") != "required":
+                    errors.append(f"{ctx}: hogan requires engine_source: required for private storage headers")
             if families is not None:
                 # Absent means every family, so an explicit empty list is
                 # almost certainly a mistake; _str_list rejects it.
@@ -674,6 +673,9 @@ def engine_recipe_directory(engine: dict) -> str:
 
 
 def engine_vmod_package_name(engine: dict, vmod_id: str) -> str:
+    # These packages configure storage as well as providing VCL imports.
+    if vmod_id in ("hogan", "slash"):
+        return f"{engine['family']}-stevedore-{vmod_id}"
     # VMOD import identifiers may contain underscores, but Debian package
     # names may not.  A hyphen retains the readable identity and is accepted
     # by both native package formats.

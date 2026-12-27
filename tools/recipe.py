@@ -8,7 +8,7 @@ unresolved token fails loudly. Naming, versioning, and the exact-version
 engine dependency follow DESIGN.md (official-provider Varnish uses independent
 VMOD revisions and native ABI dependencies instead):
 
-  * binary package ``<family>-vmod-<id>`` on both formats, with identifier
+  * binary package ``<family>-<vmod|stevedore>-<id>`` on both formats, with identifier
     underscores rendered as hyphens for native package-name validity;
   * Debian version ``<upstream>-1~<family><engine>.<package-revision>``, RPM
     release ``1.<family><engine>.<package-revision>%{?dist}``;
@@ -109,8 +109,6 @@ def render_text(template_name: str, text: str, tokens: dict) -> str:
 
 
 def build_tokens(vmod: dict, engine: dict, maintainer: tuple, now: datetime, upstream: dict | None = None) -> dict:
-    if matrix.vmod_build(vmod) == "hogan" and (engine["family"] != "vinyl" or matrix.upstream_packages(engine)):
-        raise matrix.CatalogError("Hogan needs a matching Vinyl engine package with an exact dependency")
     resolved = matrix.resolve_source(vmod, engine)
     if not resolved["version"]:
         raise matrix.CatalogError(
