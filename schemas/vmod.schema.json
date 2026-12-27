@@ -27,7 +27,8 @@
       "description": "Source build system. Defaults to autotools.",
       "enum": [
         "autotools",
-        "cargo"
+        "cargo",
+        "hogan"
       ]
     },
     "upstream": {

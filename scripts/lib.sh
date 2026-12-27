@@ -408,6 +408,19 @@ checkout_vmod() {
     "$SRC" "/work/tmp/$TAG.commit"
 }
 
+prepare_hogan() {
+  step configure
+  cd "$SRC"
+  bash /repo/packaging/hogan.sh prepare "$ENGINE_API"
+  step make
+  # The upstream script checks the tarball and keys the static build by
+  # source, compiler and flags. Separate caches keep target distributions apart.
+  export HOGAN_DISTFILES=/work/distfiles
+  export HOGAN_ROCKSDB_CACHE="/work/hogan-rocksdb/$TARGET"
+  HOGAN_ROCKSDB=$(sh scripts/build-rocksdb.sh)
+  export HOGAN_ROCKSDB
+}
+
 # Install the pinned Rust toolchain, validate the lockfile, and fetch once.
 # /work is persistent across local container runs, so an existing toolchain is
 # reused after its exact version has been checked.
@@ -652,7 +665,14 @@ if [ "${VMOD_ENGINE_SOURCE:-}" = required ]; then
     rm "$ETREE_ROOT/engine.tgz"
     ;;
   trunk)
-    clone_branch "${ENGINE_GIT_URL:?}" "${ENGINE_BRANCH:?}" "$ETREE_ROOT/tree"
+    # Trunk can advance after the engine build. The VMOD ABI alone cannot
+    # identify changes to private storage structures.
+    if [ "${VMOD_BUILD:-autotools}" = hogan ]; then
+      engine_commit=$(cat "$ENGINE_ART/engine-source-commit")
+      clone_commit "${ENGINE_GIT_URL:?}" "${ENGINE_BRANCH:?}" "${engine_commit:?}" "$ETREE_ROOT/tree"
+    else
+      clone_branch "${ENGINE_GIT_URL:?}" "${ENGINE_BRANCH:?}" "$ETREE_ROOT/tree"
+    fi
     ;;
   esac
   ENGINE_TREE=""
@@ -797,11 +817,20 @@ infra_cell() {
 # and the module's LOAD and WARM events succeed; -stop runs COLD, and vtest
 # discards the VCL and checks for a panic on the way out.
 write_load_probe_vtc() {
-  local out=$1 keyword=${2%d} module
+  local out=$1 keyword=${2%d} module directory
   shift 2
   {
     printf 'varnishtest "load every module into a running %sd"\n\n' "$keyword"
-    printf '%s v1 -jail "-jnone" -vcl {\n' "$keyword"
+    printf '%s v1 -jail "-jnone"' "$keyword"
+    for module in "$@"; do
+      case "$module" in
+        hogan=*) directory=$(dirname "${module#*=}") ;;
+        hogan) directory=${VMOD_DIR:?} ;;
+        *) continue ;;
+      esac
+      printf ' -arg "-E%s/libhogan.so" -arg "-shogan=hogan,${tmpdir}/hogan.db,16M"' "$directory"
+    done
+    printf ' -vcl {\n'
     for module in "$@"; do
       case "$module" in
         *=*) printf '\timport %s from "%s";\n' "${module%%=*}" "${module#*=}" ;;

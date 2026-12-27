@@ -3401,6 +3401,55 @@ def official_varnish_recipes_use_native_abi_and_independent_vmod_versions():
 
 
 @test
+def hogan_requires_the_matching_engine_and_both_libraries():
+    from unittest.mock import patch
+
+    root = Path(__file__).resolve().parent.parent
+    catalog = matrix.load_catalog(root)
+    hogan = matrix.find_vmod(catalog, "hogan")
+    for engine in catalog["engines"]:
+        if engine["kind"] != "release":
+            continue
+        for target in engine["targets"]:
+            eligible = engine["family"] == "vinyl"
+            eq(matrix.package_eligible(hogan, engine, target), eligible, "private storage ABI")
+            modules = dict(matrix.cohort_env_pairs(catalog, engine["id"], target))["COHORT_MODULES"]
+            eq("hogan" in modules.split(), eligible, "cohort loads the same modules as the catalog")
+        if engine["family"] == "varnish":
+            with_error = False
+            try:
+                recipe.build_tokens(hogan, engine, ("Test", "test@example.org"), FIXED_NOW)
+            except matrix.CatalogError as error:
+                with_error = "exact dependency" in str(error)
+            ok(with_error, "direct recipe requests cannot bypass the storage ABI constraint")
+
+    manifest = (root / "vmods/hogan.yml").read_text()
+    for edit in (("engine_source: required", ""), ("    - vinyl", "    - varnish")):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = write_fixture(Path(tmp), vmods={"hogan": must_replace(manifest, *edit)})
+            expect_catalog_error(repo, "hogan requires engine_source",
+                                 "reject a manifest without a matching engine")
+
+    name = "vinyl-vmod-hogan"
+    lib = "/usr/lib/vinyl-cache/vmods"
+    files = [f"{lib}/libvmod_hogan.so", f"{lib}/libhogan.so"]
+    files += [f"/usr/share/doc/{name}/{notice}" for notice in
+              ("LICENSE", "COPYING.gz", "LICENSE.Apache", "LICENSE.leveldb")]
+    fields = dict(Package=name, Architecture="arm64", Depends="vinyl-cache (= 1-1)")
+    with patch.object(package_contract, "deb_fields", return_value=fields), \
+         patch.object(package_contract, "installed_engine_requirement", return_value=("1-1", fields["Depends"])):
+        for removed in [None, *files]:
+            with patch.object(package_contract, "deb_payload", return_value=[f for f in files if f != removed]):
+                try:
+                    package_contract.verify_vmod("deb", Path("hogan.deb"), name, "arm64",
+                                                 "vinyl-cache", lib, ["hogan"])
+                except package_contract.ContractError:
+                    ok(removed, "complete Hogan package must pass")
+                else:
+                    eq(removed, None, "missing Hogan artifact must fail")
+
+
+@test
 def recipe_cargo_debian_and_rpm_mapping():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)

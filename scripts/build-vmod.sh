@@ -284,6 +284,14 @@ fi
 case "${VMOD_BUILD:-autotools}" in
 autotools) build_autotools ;;
 cargo) build_cargo ;;
+hogan)
+  prepare_hogan
+  bash /repo/packaging/hogan.sh build "$ENGINE_API"
+  load_modules "$SRC/libvmod_hogan.so"
+  step check
+  HOGAN_ENGINE="$ENGINE_FAMILY" sh scripts/run-vtc.sh -Dlibhogan="$SRC/libhogan.so" \
+    -Dvmodhogan="$SRC/libvmod_hogan.so" tests/hogan_basic.vtc
+  ;;
 *) echo "unsupported VMOD build: $VMOD_BUILD" >&2; exit 1 ;;
 esac
 EOF
@@ -364,6 +372,8 @@ fi
 
 if [ "${VMOD_BUILD:-autotools}" = cargo ]; then
   prepare_cargo
+elif [ "${VMOD_BUILD:-autotools}" = hogan ]; then
+  prepare_hogan
 else
   # Bootstrap before replacing an upstream debian/ directory.  A few
   # Autotools projects use Debian template inputs from configure.ac; removing
@@ -496,6 +506,12 @@ done
 write_load_probe_vtc /tmp/load-probe.vtc "$ENGINE_DAEMON" ${VMOD_MODULES:-$VMOD_ID}
 load_probe /tmp/load-probe.vtc || exit 1
 echo "installed load probe OK ($DAEMON, import: ${VMOD_MODULES:-$VMOD_ID})"
+if [ "${VMOD_BUILD:-autotools}" = hogan ]; then
+  # A successful import alone cannot detect broken persistence or disk reads.
+  cd "/work/tmp/$TAG-src"
+  HOGAN_ENGINE="$ENGINE_FAMILY" sh scripts/run-vtc.sh -Dlibhogan="$VMOD_DIR/libhogan.so" \
+    -Dvmodhogan="$VMOD_DIR/libvmod_hogan.so" tests/hogan_basic.vtc tests/hogan_pieces_defaults.vtc
+fi
 EOF
 
 LOG2="$WORKDIR/logs/$TAG2.log"

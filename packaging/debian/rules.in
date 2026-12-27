@@ -12,7 +12,19 @@
 export DEB_CFLAGS_MAINT_APPEND = -Wno-error
 export DEB_CXXFLAGS_MAINT_APPEND = -Wno-error
 
-ifeq (@CARGO_BUILD@,1)
+ifeq (@VMOD_BUILD@,hogan)
+
+# The engine extension and the VMOD must come from the same source tree.
+override_dh_auto_clean override_dh_autoreconf override_dh_auto_configure override_dh_auto_test:
+	:
+
+override_dh_auto_build:
+	bash /repo/packaging/hogan.sh build @ENGINE_API@
+
+override_dh_auto_install:
+	bash /repo/packaging/hogan.sh install @ENGINE_API@ "$(CURDIR)/debian/@PACKAGE_NAME@" @PACKAGE_NAME@
+
+else ifeq (@CARGO_BUILD@,1)
 
 override_dh_auto_configure:
 	:

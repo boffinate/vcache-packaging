@@ -223,6 +223,15 @@ def verify_vmod(package_format: str, package: Path, expected_name: str,
         )
     actual_payload = normalized_vmod_payload(payload)
     expected_payload = expected_vmod_payload(vmod_dir, modules)
+    if "hogan" in modules:
+        files = {normalize_path(path) for path in payload}
+        extension = normalize_path(vmod_dir).rstrip("/") + "/libhogan.so"
+        if extension not in files:
+            raise ContractError(f"missing storage extension {extension}")
+        for notice in ("LICENSE", "COPYING", "LICENSE.Apache", "LICENSE.leveldb"):
+            path = f"/usr/share/doc/{expected_name}/{notice}"
+            if not {path, path + ".gz"} & files:
+                raise ContractError(f"missing Hogan or RocksDB notice {path}")
     if actual_payload != expected_payload:
         raise ContractError(
             f"{package.name}: normalized VMOD payload {actual_payload!r}, expected {expected_payload!r}"

@@ -6,8 +6,7 @@
 %global vmoddir %(pkg-config --variable=vmoddir @ENGINE_API@)
 %global __provides_exclude_from ^%{vmoddir}/.*\\.so$
 
-# These convenience packages ship only the loadable VMOD.  Rust release
-# builds can legitimately contain no debuggable source paths, which makes
+# Rust release builds can contain no debuggable source paths, which makes
 # EL's automatic debugsource subpackage fail after the VMOD itself built.
 %global debug_package %{nil}
 
@@ -41,7 +40,9 @@ ref @VMOD_REF@.
 %autosetup -n @PACKAGE_NAME@-@RPM_VERSION@
 
 %build
-%if @CARGO_BUILD@
+%if "@VMOD_BUILD@" == "hogan"
+bash /repo/packaging/hogan.sh build @ENGINE_API@
+%elif @CARGO_BUILD@
 cargo build --release --locked --offline @CARGO_FEATURE_ARGS@
 %else
 # Same bootstrap ladder as the compat harness (scripts/build-vmod.sh): prefer
@@ -62,7 +63,9 @@ export CXXFLAGS="%{build_cxxflags} -Wno-error"
 %endif
 
 %install
-%if @CARGO_BUILD@
+%if "@VMOD_BUILD@" == "hogan"
+bash /repo/packaging/hogan.sh install @ENGINE_API@ "%{buildroot}" "%{name}"
+%elif @CARGO_BUILD@
 python3 /repo/tools/cargo-artifacts.py \
   --release-dir "${CARGO_TARGET_DIR:?}/release" \
   --destination "%{buildroot}%{vmoddir}" \
@@ -80,6 +83,9 @@ python3 /repo/tools/vmod-artifacts.py \
 
 %files
 %{vmoddir}/*.so
+%if "@VMOD_BUILD@" == "hogan"
+%license %{_docdir}/%{name}/
+%endif
 
 %changelog
 * @RPM_DATE@ @MAINTAINER_NAME@ <@MAINTAINER_EMAIL@> - @RPM_VERSION@-@RPM_RELEASE@

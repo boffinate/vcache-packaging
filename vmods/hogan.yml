@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../schemas/vmod.schema.json
+schema: vmod/1
+id: hogan
+upstream:
+  git: https://github.com/boffinate/stevedore-hogan.git
+  homepage: https://github.com/boffinate/stevedore-hogan
+sources:
+  head: main
+  default:
+    ref: v0.6.0
+    commit: dbb410f1af0741c57a5cd111ba6cd1e2babb03ae
+    version: "0.6.0"
+build: hogan
+engine_source: required
+package:
+  summary: Persistent storage and cache tags for Vinyl Cache
+  description:
+    - Hogan stores cached responses in RocksDB and keeps hot bodies in RAM.
+    - Load libhogan.so with the -E option before importing hogan.
+    - Installing this package leaves the daemon configuration unchanged.
+  license: MPL-2.0 AND Apache-2.0 AND BSD-3-Clause
+  build_deps:
+    debian:
+      - libedit-dev
+      - libjemalloc-dev
+      - libncurses-dev
+      - libpcre2-dev
+      - libsnappy-dev
+      - libssl-dev
+      - libunwind-dev
+      - python3-docutils
+      - python3-sphinx
+    rpm:
+      - gcc-c++
+      - jemalloc-devel
+      - libedit-devel
+      - libunwind-devel
+      - ncurses-devel
+      - openssl-devel
+      - pcre2-devel
+      - perl
+      - python3-docutils
+      - python3-sphinx
+      - snappy-devel
+      - which
+  families:
+    - vinyl
+  promoted: "true"

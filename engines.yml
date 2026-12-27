@@ -56,7 +56,7 @@ engines:
       tarball_url: https://vinyl-cache.org/downloads/vinyl-cache-9.1.1.tgz
       sha256: "697cf80e93d7bd107f43bb3e9ed2f17e0eb56e6eaa3f4ac4b4c51eefea008160"
     packages: "true"
-    package_revision: "3"
+    package_revision: "4"
     targets:
       - debian-13-amd64
       - debian-13-arm64

@@ -96,7 +96,7 @@ STATUSES = (
     "install_failed",
     "infra_failed",
 )
-BUILD_FAMILIES = ("autotools", "cargo")
+BUILD_FAMILIES = ("autotools", "cargo", "hogan")
 TESTS_VALUES = ("make-check", "cargo-test")
 RUST_BOOTSTRAPS = ("rustup",)
 # The one legal value of a vmod manifest's optional top-level 'engine_source'
@@ -510,6 +510,12 @@ def _load_vmods(dirpath: Path, engines: list, targets: dict, toolchains: dict, e
             elif cargo_features is not None:
                 errors.append(f"{ctx}: package.cargo_features is legal only for build cargo")
             families = package.get("families")
+            if build == "hogan" or doc.get("id") == "hogan":
+                # The extension needs the exact engine, beyond the public VMOD ABI.
+                if build != "hogan" or doc.get("id") != "hogan" or package.get("modules", ["hogan"]) != ["hogan"]:
+                    errors.append(f"{ctx}: the hogan build must provide only the hogan module")
+                if doc.get("engine_source") != "required" or families != ["vinyl"]:
+                    errors.append(f"{ctx}: hogan requires engine_source: required and Vinyl-only packages")
             if families is not None:
                 # Absent means every family, so an explicit empty list is
                 # almost certainly a mistake; _str_list rejects it.

@@ -104,7 +104,11 @@ step daemon-start
 DAEMON=$(command -v "$ENGINE_DAEMON" || true)
 [ -n "$DAEMON" ] || { echo "no $ENGINE_DAEMON on PATH after cohort install" >&2; exit 1; }
 INSTANCE=$(mktemp -d)
-"$DAEMON" -j none -F -a 127.0.0.1:0 -n "$INSTANCE" -f /tmp/cohort.vcl -p feature=+http2 \
+storage=()
+if [[ " $COHORT_MODULES " == *" hogan "* ]]; then
+  storage=(-E "$VMOD_DIR/libhogan.so" -s "hogan=hogan,$INSTANCE/hogan.db,16M")
+fi
+"$DAEMON" -j none -F -a 127.0.0.1:0 -n "$INSTANCE" -f /tmp/cohort.vcl -p feature=+http2 "${storage[@]}" \
   > /tmp/cohort-daemon.log 2>&1 &
 PID=$!
 sleep 2

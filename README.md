@@ -40,6 +40,18 @@ The supported release engines are Vinyl Cache 9.1.1 and Varnish Cache 9.1.1. Vin
 
 Package revision 3 includes cachetag 1.0.4 and selects native SDK builds for 19 dual-provider VMODs. See the [native build notes](docs/20261212-native-vmod-builds.md) for the selections and validation, and the [revision 2 notes](docs/20261212-cachetag-1.0.4-revision-2.md) for the retained bootstrap fallback fix.
 
+## Using Hogan with Vinyl Cache
+
+Vinyl 9.1.1 revision 4 adds `vinyl-vmod-hogan`. Check the [repository browser](https://packages.boffinate.com/vinyl-cache/) for availability on your target. Install it with the matching revision of `vinyl-cache` and any other Vinyl VMODs. On x86, the bundled RocksDB needs SSE4.2 and PCLMUL. Hogan uses the engine's private storage interface, so we only package it for Vinyl. The compatibility matrix still tests the Varnish source build.
+
+Installation leaves the current storage configuration in place. Find the path to `libhogan.so` with `dpkg -L vinyl-vmod-hogan | grep '/libhogan.so$'` or `rpm -ql vinyl-vmod-hogan | grep '/libhogan.so$'`. When you are ready to switch, give the cache worker a writable database directory and replace the default `-s malloc,256m` in the service command with the following options, substituting the installed path and your memory budget.
+
+```sh
+-E /path/to/libhogan.so -s hogan=hogan,/var/lib/hogan,2G,objects=1000000,disk=16G
+```
+
+Use `import hogan;` in your VCL. The package puts the VMOD on Vinyl's search path. Add [Hogan's delivery, refresh and shutdown hooks](https://github.com/boffinate/stevedore-hogan#3-add-the-vcl-hooks) before restarting, even if you leave tags off. Allow extra RAM for RocksDB and object metadata. Switching between storage formats 5 and 6 starts with a cold cache in either direction.
+
 ## Adding a VMOD
 
 Copy an existing `vmods/<id>.yml` (keeping its modeline first line), edit it with the schema guiding you, run `matrix.py validate`, commit. That's the whole process. If it doesn't build against an engine, the matrix will show it red — that's a result, not a problem.
